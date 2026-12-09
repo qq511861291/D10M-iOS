@@ -116,7 +116,7 @@ struct ContentView: View {
                 .padding(.vertical, 8)
 
                 HStack {
-                    Text("通信日志 \(ble.logs.count)").font(.caption).foregroundColor(.secondary)
+                    Text("通信日志 \(ble.logs.count) 条（最新在上）").font(.caption).foregroundColor(.secondary)
                     Spacer()
                     Button("清空") { ble.clearLogs() }.font(.caption)
                     Button("复制") {
@@ -126,7 +126,7 @@ struct ContentView: View {
                 .padding(.horizontal)
 
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(ble.logs) { e in
+                    ForEach(Array(ble.logs.reversed())) { e in
                         HStack(alignment: .top, spacing: 6) {
                             Text(e.dir.rawValue)
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
