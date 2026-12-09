@@ -146,7 +146,8 @@ final class BLEManager: NSObject, ObservableObject {
             let level = Int(data[1])
             var macBytes = [UInt8]()
             if data.count >= 15 {
-                for i in 2..<15 { macBytes.append(data[i]) }
+                // 原版取 p18[3..14]：0x64 与电量之后还有 1 字节状态，MAC 是其后 12 字节
+                for i in 3..<15 { macBytes.append(data[i]) }
             }
             let macStr = macBytes.map { String(format: "%02X", $0) }.joined()
             DispatchQueue.main.async {
