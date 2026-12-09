@@ -6,6 +6,7 @@ struct LogEntry: Identifiable {
     let date: Date
     let dir: Dir
     let text: String
+    var count: Int = 1
 
     enum Dir: String {
         case tx = "TX"
@@ -16,7 +17,7 @@ struct LogEntry: Identifiable {
     var line: String {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
-        return "\(f.string(from: date))  \(dir.rawValue)  \(text)"
+        return "\(f.string(from: date))  \(dir.rawValue)  \(text)" + (count > 1 ? "  ×\(count)" : "")"
     }
 }
 
@@ -51,6 +52,9 @@ final class BLEManager: NSObject, ObservableObject {
     private var extraChar: CBCharacteristic?
     private let writeQueue = DispatchQueue(label: "d10m.ble.write")
     private var didAckAuth = false
+    private var didLogin = false
+    /// 原版在服务发现后写 FFE2：先 E7F6，再 "E555"+ASCII(密码) 即 E5 55 31 32 33 34 35 36
+    static let loginFrames = ["E7F6", "E555313233343536"]
 
     override init() {
         super.init()
@@ -94,6 +98,24 @@ final class BLEManager: NSObject, ObservableObject {
         sendData(data)
     }
 
+    /// 密码登录（FFE2）：设备回 55 01 才算通过
+    func sendLoginFrames() {
+        guard let p = peripheral, let ch = extraChar else {
+            append(.sys, "未找到 FFE2，跳过密码登录")
+            return
+        }
+        didLogin = true
+        let frames = BLEManager.loginFrames.compactMap { Data(hexString: $0) }
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            for (i, f) in frames.enumerated() {
+                if i > 0 { Thread.sleep(forTimeInterval: 0.15) }
+                self.append(.tx, "FFE2 " + f.hexString)
+                p.writeValue(f, for: ch, type: .withResponse)
+            }
+        }
+    }
+
     func sendData(_ data: Data) {
         guard let p = peripheral, let ch = writeChar else {
             append(.sys, "未连接或未找到 FFE1 特征")
@@ -117,9 +139,17 @@ final class BLEManager: NSObject, ObservableObject {
 
     // MARK: - 日志
     func append(_ dir: LogEntry.Dir, _ text: String) {
-        let e = LogEntry(date: Date(), dir: dir, text: text)
+        let now = Date()
         DispatchQueue.main.async {
-            self.logs.append(e)
+            // 心跳这类重复帧折叠成计数，避免 2 秒一条把日志刷满
+            if var last = self.logs.last, last.dir == dir, last.text == text,
+               now.timeIntervalSince(last.date) < 3.0 {
+                last.count += 1
+                last.date = now
+                self.logs[self.logs.count - 1] = last
+                return
+            }
+            self.logs.append(LogEntry(date: now, dir: dir, text: text))
             if self.logs.count > 1200 { self.logs.removeFirst(self.logs.count - 1200) }
         }
     }
@@ -138,7 +168,7 @@ final class BLEManager: NSObject, ObservableObject {
             return
         }
         if data.count == 1 && b0 == 0xDE {
-            append(.sys, "设备询问 DE → 回 DE")
+            // 设备每约 2 秒播报一次 DE（心跳），照原版回一字节即可，不写系统行免得刷屏
             sendHex("DE")
             return
         }
@@ -203,6 +233,7 @@ extension BLEManager: CBCentralManagerDelegate {
         connectedName = peripheral.name ?? "未知设备"
         status = "已连接，发现服务…"
         didAckAuth = false
+        didLogin = false
         append(.sys, "已连接 \(connectedName)")
         peripheral.discoverServices(nil)
     }
@@ -216,6 +247,7 @@ extension BLEManager: CBCentralManagerDelegate {
         isConnected = false
         writeChar = nil
         extraChar = nil
+        didLogin = false
         status = "已断开"
         append(.sys, "连接断开 \(error?.localizedDescription ?? "")")
     }
@@ -252,6 +284,7 @@ extension BLEManager: CBPeripheralDelegate {
         if writeChar != nil {
             status = "就绪"
             append(.sys, "FFE1 已就绪，可以发送指令")
+            if !didLogin { sendLoginFrames() }
         } else if service.uuid == BLEManager.svcUUID {
             status = "服务里没有 FFE1"
         }
@@ -261,6 +294,14 @@ extension BLEManager: CBPeripheralDelegate {
                     didUpdateValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard let data = characteristic.value, !data.isEmpty else { return }
+        if characteristic.uuid == BLEManager.extraChr {
+            append(.rx, "FFE2 " + data.hexString)
+            if data.count == 2 && data[0] == 0x55 && data[1] == 0x01 {
+                append(.sys, "APP 密码连接成功")
+                DispatchQueue.main.async { self.status = "已登录" }
+            }
+            return
+        }
         append(.rx, data.hexString)
         handleHandshake(data)
     }
