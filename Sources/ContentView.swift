@@ -4,6 +4,7 @@ import UIKit
 struct ContentView: View {
     @StateObject private var ble = BLEManager()
     @State private var manualHex = ""
+    @State private var modules = [6, 2, 5, 4]
 
     var body: some View {
         NavigationView {
@@ -94,6 +95,33 @@ struct ContentView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text("接收模块").font(.caption).foregroundColor(.secondary)
+                        ForEach(0..<4, id: \.self) { i in
+                            Button {
+                                modules[i] = modules[i] >= 8 ? 1 : modules[i] + 1
+                            } label: {
+                                Text("\(modules[i])")
+                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                    .frame(width: 26, height: 24)
+                                    .background(Color(.secondarySystemBackground))
+                                    .cornerRadius(6)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Spacer()
+                        Button("开始接收") {
+                            ble.sendHex(CmdTable.startReceive(m1: modules[0], m2: modules[1],
+                                                              m3: modules[2], m4: modules[3]))
+                        }
+                        .font(.caption)
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Text(CmdTable.startReceive(m1: modules[0], m2: modules[1],
+                                               m3: modules[2], m4: modules[3]))
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.secondary)
+
                     Text("常用指令").font(.caption).foregroundColor(.secondary)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
                         ForEach(CmdTable.common, id: \.hex) { c in
