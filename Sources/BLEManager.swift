@@ -14,6 +14,12 @@ struct LogEntry: Identifiable {
         case sys = "··"
     }
 
+    var timeText: String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f.string(from: date)
+    }
+
     var line: String {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
@@ -43,6 +49,11 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var battery: Int? = nil
     @Published var mac: String = ""
     @Published var autoHandshake = true
+    @Published var lastCode = ""
+    @Published var deviceState = ""
+
+    static let freqNames = ["303","310","315","330","350","370","390","418","430","433","432","431","434","433.92"]
+    static let protoNames = ["2262","1527","23Bit","32Bit","64Bit","60Bit","61Bit","52Bit","5326","28Bit","50Bit","56Bit","72Bit","68Bit"]
     @Published var centralState = "初始化中"
     @Published var status = "未连接"
 
@@ -157,6 +168,42 @@ final class BLEManager: NSObject, ObservableObject {
     func clearLogs() { logs.removeAll() }
 
     var logText: String { logs.map { $0.line }.joined(separator: "\n") }
+
+    // MARK: - 学习码帧 / 状态帧（ReceiveActivity 的分支）
+    private func handleCodeFrame(_ data: Data) {
+        guard data.count >= 1 else { return }
+        let b0 = data[0]
+        if data.count == 1 {
+            switch b0 {
+            case 0x02: setState("待机（接收模式）")
+            case 0xA1: setState("接收中，等遥控器触发")
+            case 0xA0: setState("已停止")
+            case 0x66: setState("存储已满")
+            default: break
+            }
+            return
+        }
+        // 0xDD：组号 | 频率索引 | 脉宽us | 协议索引 | 3 字节码值
+        if b0 == 0xDD && data.count >= 8 {
+            let idx = Int(data[1])
+            let freq = Int(data[2])
+            let width = Int(data[3])
+            let proto = Int(data[4])
+            let code = data.subdata(in: 5..<8).hexString.replacingOccurrences(of: " ", with: "")
+            let f = freq < BLEManager.freqNames.count ? BLEManager.freqNames[freq] : "?\(freq)"
+            let pr = proto < BLEManager.protoNames.count ? BLEManager.protoNames[proto] : "?\(proto)"
+            DispatchQueue.main.async {
+                self.lastCode = "第 \(idx) 组 · \(f)M · \(pr) · \(width)us · \(code)"
+                self.deviceState = "收到第 \(idx) 组码"
+            }
+            append(.sys, "学习到码：\(f)M / \(pr) / \(width)us / \(code)")
+        }
+    }
+
+    private func setState(_ s: String) {
+        DispatchQueue.main.async { self.deviceState = s }
+        append(.sys, "设备状态：\(s)")
+    }
 
     // MARK: - 握手（按反编译逻辑：C3 / DE / 0x64 电量+MAC 帧）
     private func handleHandshake(_ data: Data) {
@@ -303,7 +350,19 @@ extension BLEManager: CBPeripheralDelegate {
             return
         }
         append(.rx, data.hexString)
+        if data[0] == 0xDD || (data.count == 1 && [0x02, 0xA1, 0xA0, 0x66].contains(data[0])) {
+            handleCodeFrame(data)
+            return
+        }
         handleHandshake(data)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral,
+                    didWriteValueFor characteristic: CBCharacteristic,
+                    error: Error?) {
+        if let e = error {
+            append(.sys, "写入失败 \(characteristic.uuid.uuidString): \(e.localizedDescription)")
+        }
     }
 
     func peripheral(_ peripheral: CBPeripheral,
