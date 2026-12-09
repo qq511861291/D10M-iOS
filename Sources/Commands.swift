@@ -10,7 +10,7 @@ struct Cmd {
 
 enum CmdTable {
     static let common: [Cmd] = [
-        Cmd(title: "开始接收", hex: "DD05A150104030", note: "DD05A1 + 四个模块位（默认 6/2/5/4）"),
+        Cmd(title: "开始接收", hex: "DD05A105010403", note: "DD05A1 + 模块位 05/01/04/03"),
         Cmd(title: "停止接收", hex: "DD0102", note: "回到待机，设备回 0x02"),
         Cmd(title: "扫描开",   hex: "DD0107", note: "RFScan 开始扫描"),
         Cmd(title: "扫描停",   hex: "DD0105", note: "RFScan 停止扫描"),
@@ -25,8 +25,10 @@ enum CmdTable {
         Cmd(title: "查询",     hex: "DD87",   note: "其它查询")
     ]
 
+    /// 原版拼接：前缀 "DD05A1"+"0"，之后每个模块追加 (编号-1) 再补一个 "0"
+    /// 结果每个模块占两字符，形如 "05" "01" "04" "03"
     static func startReceive(m1: Int, m2: Int, m3: Int, m4: Int) -> String {
-        func two(_ v: Int) -> String { String(format: "%d0", max(0, v - 1)) }
+        func two(_ v: Int) -> String { String(format: "0%X", max(0, v - 1)) }
         return "DD05A1" + two(m1) + two(m2) + two(m3) + two(m4)
     }
 
