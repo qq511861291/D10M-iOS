@@ -74,6 +74,22 @@ struct ContentView: View {
             .padding(.horizontal)
             .padding(.vertical, 10)
 
+            if !ble.deviceState.isEmpty || !ble.lastCode.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !ble.deviceState.isEmpty {
+                        Text(ble.deviceState).font(.caption).foregroundColor(.secondary)
+                    }
+                    if !ble.lastCode.isEmpty {
+                        Text(ble.lastCode)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(.green)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
+
             Divider()
 
             ScrollView {
@@ -128,6 +144,9 @@ struct ContentView: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(ble.logs.reversed())) { e in
                         HStack(alignment: .top, spacing: 6) {
+                            Text(e.timeText)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundColor(.secondary)
                             Text(e.dir.rawValue)
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundColor(e.dir == .tx ? .blue : (e.dir == .rx ? .green : .gray))
