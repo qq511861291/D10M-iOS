@@ -1,7 +1,0 @@
-name: mac
-on: workflow_dispatch
-jobs:
-  a:
-    runs-on: macos-latest
-    steps:
-      - run: sw_vers && xcodebuild -version && echo ok
