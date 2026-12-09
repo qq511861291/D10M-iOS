@@ -17,7 +17,7 @@ struct LogEntry: Identifiable {
     var line: String {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
-        return "\(f.string(from: date))  \(dir.rawValue)  \(text)" + (count > 1 ? "  ×\(count)" : "")"
+        return "\(f.string(from: date))  \(dir.rawValue)  \(text)" + (count > 1 ? "  ×\(count)" : "")
     }
 }
 
