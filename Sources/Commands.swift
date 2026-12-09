@@ -10,7 +10,7 @@ struct Cmd {
 
 enum CmdTable {
     static let common: [Cmd] = [
-        Cmd(title: "开始接收", hex: "DD05A105010403", note: "DD05A1 + 模块位 05/01/04/03"),
+        Cmd(title: "开始接收", hex: "DD05A100000000", note: "默认四路都取第 1 个模块"),
         Cmd(title: "停止接收", hex: "DD0102", note: "回到待机，设备回 0x02"),
         Cmd(title: "扫描开",   hex: "DD0107", note: "RFScan 开始扫描"),
         Cmd(title: "扫描停",   hex: "DD0105", note: "RFScan 停止扫描"),
