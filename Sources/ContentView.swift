@@ -4,7 +4,7 @@ import UIKit
 struct ContentView: View {
     @StateObject private var ble = BLEManager()
     @State private var manualHex = ""
-    @State private var modules = [6, 2, 5, 4]
+    @State private var modules = UserDefaults.standard.array(forKey: "recvModules") as? [Int] ?? [1, 1, 1, 1]
 
     var body: some View {
         NavigationView {
@@ -99,7 +99,8 @@ struct ContentView: View {
                         Text("接收模块").font(.caption).foregroundColor(.secondary)
                         ForEach(0..<4, id: \.self) { i in
                             Button {
-                                modules[i] = modules[i] >= 8 ? 1 : modules[i] + 1
+                                modules[i] = modules[i] >= 6 ? 1 : modules[i] + 1
+                                UserDefaults.standard.set(modules, forKey: "recvModules")
                             } label: {
                                 Text("\(modules[i])")
                                     .font(.system(size: 12, weight: .bold, design: .monospaced))
