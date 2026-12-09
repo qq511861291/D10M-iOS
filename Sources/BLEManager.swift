@@ -3,7 +3,7 @@ import CoreBluetooth
 
 struct LogEntry: Identifiable {
     let id = UUID()
-    let date: Date
+    var date: Date
     let dir: Dir
     let text: String
     var count: Int = 1
