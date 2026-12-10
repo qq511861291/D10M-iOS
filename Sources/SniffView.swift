@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
+    @ObservedObject private var store = CodeStore.shared
 
     @AppStorage("mod1") private var m1 = 3
     @AppStorage("mod2") private var m2 = 10
@@ -11,7 +12,7 @@ struct SniffView: View {
 
     @State private var receiving = false
 
-    private func freqPicker(_ title: String, _ value: Binding<Int>) -> some View {
+    private func freqMenu(_ title: String, _ value: Binding<Int>) -> some View {
         HStack {
             Text(title).font(.subheadline).foregroundColor(.secondary)
             Spacer()
@@ -20,8 +21,13 @@ struct SniffView: View {
                     Text("\(BLEManager.freqNames[i - 1])M").tag(i)
                 }
             }
+            .labelsHidden()
             .pickerStyle(.menu)
         }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(Color(.tertiarySystemGroupedBackground))
+        .cornerRadius(10)
     }
 
     private var startFrame: String {
@@ -30,63 +36,76 @@ struct SniffView: View {
 
     var body: some View {
         NavigationView {
-            Form {
-                Section(header: HStack {
-                    Text("接收频率")
-                    Spacer()
-                    Text(ble.isConnected ? "在线" : "未连接")
-                        .foregroundColor(ble.isConnected ? .green : .secondary)
-                }) {
-                    freqPicker("模块 1", $m1)
-                    freqPicker("模块 2", $m2)
-                    freqPicker("模块 3", $m3)
-                    freqPicker("模块 4", $m4)
-                }
-
-                Section {
-                    HStack {
-                        Text(receiving ? "接收中" : "已停止接收")
-                            .foregroundColor(receiving ? .green : .secondary)
-                        Spacer()
-                        Text("\(CodeStore.shared.items.count) 条码库").font(.caption).foregroundColor(.secondary)
-                    }
-                    Toggle("自动保存到手机", isOn: $autoSave)
-                    HStack(spacing: 10) {
-                        Button(receiving ? "重新开始" : "开始接收") {
-                            ble.sendHex(startFrame)
-                            receiving = true
+            ScrollView {
+                VStack(spacing: 12) {
+                    Card {
+                        HStack {
+                            Text("接收频率").font(.headline)
+                            Spacer()
+                            Text(ble.isConnected ? "在线" : "未连接")
+                                .font(.caption)
+                                .foregroundColor(ble.isConnected ? .green : .secondary)
                         }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!ble.isConnected)
-
-                        Button("停止接收") {
-                            ble.sendHex("DD0102")
-                            receiving = false
+                        VStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                freqMenu("模块 1", $m1)
+                                freqMenu("模块 2", $m2)
+                            }
+                            HStack(spacing: 8) {
+                                freqMenu("模块 3", $m3)
+                                freqMenu("模块 4", $m4)
+                            }
                         }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(.bordered)
-                        .disabled(!ble.isConnected)
+                    }
+
+                    Card {
+                        HStack {
+                            Text(receiving ? "接收中" : "已停止接收")
+                                .font(.subheadline)
+                                .foregroundColor(receiving ? .green : .secondary)
+                            Spacer()
+                            Text("\(store.items.count) 条码库")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                        Toggle("自动保存到手机", isOn: $autoSave)
+                            .font(.subheadline)
+                        HStack(spacing: 8) {
+                            TileButton(title: receiving ? "重新开始" : "开始接收", subtitle: nil, filled: true) {
+                                ble.sendHex(startFrame)
+                                receiving = true
+                            }
+                            TileButton(title: "停止接收", subtitle: nil) {
+                                ble.sendHex("DD0102")
+                                receiving = false
+                            }
+                        }
+                    }
+
+                    Card(title: "接收结果") {
+                        if ble.lastCode.isEmpty {
+                            Text("暂无接收结果").foregroundColor(.secondary).font(.subheadline)
+                        } else {
+                            Text(ble.lastCode)
+                                .font(.system(size: 13, design: .monospaced))
+                                .foregroundColor(.green)
+                        }
+                        Text("下发帧：\(startFrame)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Card {
+                        LogListView()
+                            .frame(height: 340)
                     }
                 }
-
-                Section(header: Text("接收结果")) {
-                    if ble.lastCode.isEmpty {
-                        Text("暂无接收结果").foregroundColor(.secondary)
-                    } else {
-                        Text(ble.lastCode)
-                            .font(.system(size: 13, design: .monospaced))
-                            .foregroundColor(.green)
-                    }
-                    Text("下发帧：\(startFrame)")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(.secondary)
-                }
-
-                Section {
-                    LogListView()
-                        .frame(height: 320)
-                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            }
+            .background(Color(.systemGroupedBackground))
+            .onChange(of: ble.deviceState) { s in
+                if s.contains("接收") { receiving = true }
+                if s.contains("停止") || s.contains("待机") { receiving = false }
             }
             .navigationTitle("嗅探信号")
             .navigationBarTitleDisplayMode(.inline)
