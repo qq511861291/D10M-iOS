@@ -105,12 +105,25 @@ final class CodeStore: ObservableObject {
         save()
     }
 }
+/// 遥控器上的一个按键（自带 11 字节记录，随时可发）
+struct RemoteKey: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var label: String = ""
+    var code: String = ""
+    var hex: String = ""
+    var chip: String = ""
+    var freq: String = ""
+    var period: Int = 90
+}
+
 /// 遥控器（一组信号数据的集合）
 struct Remote: Identifiable, Codable {
     var id = UUID()
     var name: String = ""
     var group: String = "未分组"
     var codes: [String] = []
+    /// 新版：带完整记录，可直接发射；老数据没有这个字段，走 codes 回查
+    var keyItems: [RemoteKey]? = nil
     var createdAt = Date()
 }
 
@@ -143,6 +156,16 @@ final class RemoteStore: ObservableObject {
     func remove(_ r: Remote) {
         items.removeAll { $0.id == r.id }
         save()
+    }
+
+    @discardableResult
+    func rename(id: UUID, to name: String) -> Bool {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return false }
+        let t = name.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return false }
+        items[i].name = t
+        save()
+        return true
     }
 
     func addGroup(_ g: String) {
