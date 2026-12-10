@@ -28,7 +28,7 @@ enum CmdTable {
     /// 原版拼接：前缀 "DD05A1"+"0"，之后每个模块追加 (编号-1) 再补一个 "0"
     /// 结果每个模块占两字符，形如 "05" "01" "04" "03"
     static func startReceive(m1: Int, m2: Int, m3: Int, m4: Int) -> String {
-        func two(_ v: Int) -> String { String(format: "0%X", max(0, v - 1)) }
+        func two(_ v: Int) -> String { String(format: "0%X", min(5, max(1, v)) - 1) }
         return "DD05A1" + two(m1) + two(m2) + two(m3) + two(m4)
     }
 
@@ -61,7 +61,7 @@ enum CmdTable {
     static func scanFrame(code: String, modules: [Int], period: Int, count: Int,
                           chip: Int, forward: Bool, key: String) -> String {
         var s = code
-        for m in modules { s += String(format: "0%X", max(0, m - 1)) }
+        for m in modules { s += String(format: "0%X", min(5, max(1, m)) - 1) }
         s += String(format: "%02X", period & 0xFF)
         s += "0" + String(chip)
         s += forward ? "00" : "01"
