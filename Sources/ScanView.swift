@@ -367,7 +367,11 @@ struct ScanView: View {
                             Text(sig.codeStr)
                                 .font(.system(size: 19, weight: .bold, design: .monospaced))
                                 .foregroundColor(MP.navy)
-                            if sig.codeStr == liveAddr && sig.chipLabel == chipDef.label {
+                            if !ble.lastSignalIsMine {
+                                Text("环境信号：不是本次发射的，设备回到接收态后收到的别的遥控器，忽略它。")
+                                    .font(.system(size: 12)).foregroundColor(MP.gray)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else if sig.codeStr == liveAddr {
                                 Text("与本地地址码一致").font(.system(size: 12)).foregroundColor(MP.green)
                             } else {
                                 Text("本地地址码 \(liveAddr)（\(chipDef.label)）")
