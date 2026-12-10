@@ -92,42 +92,32 @@ enum CmdTable {
         }
     }
 
-    /// 官方 APK onTX 里的键值字节算法（按芯片分流，已逐步核到字节级）：
-    /// 2262：第 i 位为「1」→ 置 bit(4-i)，即 0x10>>i
-    /// 1527：第 i 位为「1」→ 置 bit(3-i)，即 0x08>>i
-    /// 其他：每 2 位一组，「1」→ 0x40>>2i，「F」→ 0xC0>>2i
+    /// 键值字节，按参考版小程序的 encodeScanKeyByte：
+    /// 2262：四位三态字符按 base-4 拼（符号表 0/F/H/1 → 0/1/2/3），"0100" → 0x30
+    /// 1527：四位各占 1 bit，bit3..bit0
     static func encodeKey(chip: Int, keys: [Int]) -> Int {
         let k = (0..<4).map { $0 < keys.count ? keys[$0] : 0 }
         var v = 0
-        switch chip {
-        case 0:
-            for i in 0..<4 where k[i] == 1 { v |= 0x10 >> i }
-        case 1:
-            for i in 0..<4 where k[i] == 1 { v |= 0x08 >> i }
-        default:
-            for i in 0..<4 {
-                if k[i] == 1 { v |= 0x40 >> (2 * i) }
-                else if k[i] == 2 { v |= 0xC0 >> (2 * i) }
-            }
+        if chip == 0 {
+            for d in k { v = v * 4 + keyDigit(d) }
+        } else {
+            for d in k { v = v * 2 + (d == 1 ? 1 : 0) }
         }
         return v & 0xFF
     }
 
-    /// 把默认键值字节拆回 K1–K4
     static func decodeKey(chip: Int, byte: Int) -> [Int] {
         var out = [0, 0, 0, 0]
         let b = byte & 0xFF
-        switch chip {
-        case 0:
-            for i in 0..<4 where (b & (0x10 >> i)) != 0 { out[i] = 1 }
-        case 1:
-            for i in 0..<4 where (b & (0x08 >> i)) != 0 { out[i] = 1 }
-        default:
-            for i in 0..<4 {
-                let m1 = 0x40 >> (2 * i), m2 = 0xC0 >> (2 * i)
-                if (b & m1) == m1 { out[i] = 1 }
-                else if (b & m2) == m2 { out[i] = 2 }
+        if chip == 0 {
+            var v = b
+            for i in (0..<4).reversed() {
+                let d = v % 4
+                v /= 4
+                out[i] = d == 0 ? 0 : (d == 1 ? 2 : (d == 2 ? 3 : 1))
             }
+        } else {
+            for i in 0..<4 { out[i] = (b >> (3 - i)) & 1 }
         }
         return out
     }
