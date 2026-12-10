@@ -57,7 +57,22 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var lastRecord: String = ""
     @Published var lastCodeAddr: String = ""
     @Published var lastSignal: Signal?
+    @Published var deviceRecords: [DeviceRecord] = []
     @Published var rxFrameCount = 0
+
+    struct DeviceRecord: Identifiable, Equatable {
+        let id = UUID()
+        var index = 0
+        var chipCode = 0
+        var chipLabel = ""
+        var freq = ""
+        var period = 90
+        var count = 0
+        var codeStr = ""
+        var keyStr = ""
+        var bytes: [UInt8] = []
+        var hex: String { bytes.map { String(format: "%02X", $0) }.joined() }
+    }
 
     struct Signal: Equatable {
         var group = 0
@@ -232,6 +247,20 @@ final class BLEManager: NSObject, ObservableObject {
         if b0 == 0xDD && data.count == 12, data[1] <= 9, data[3] <= 5 {
             let raw = Array(data[1..<12])
             if let rec = CmdTable.decodeRecord(raw) {
+                let hex = data.hexString.replacingOccurrences(of: " ", with: "")
+                if !deviceRecords.contains(where: { $0.hex == hex }) {
+                    var dr = DeviceRecord()
+                    dr.index = deviceRecords.count + 1
+                    dr.chipCode = rec.chipCode
+                    dr.chipLabel = rec.chipLabel
+                    dr.freq = rec.freq
+                    dr.period = rec.period
+                    dr.bytes = raw
+                    dr.codeStr = rec.code
+                    dr.keyStr = rec.keys.map { "\($0)" }.joined()
+                    dr.count = raw.count > 5 ? CmdTable.recvCount(chip: rec.chipCode, Int(raw[3]), Int(raw[4]), Int(raw[5])) : 0
+                    DispatchQueue.main.async { self.deviceRecords.append(dr) }
+                }
                 var sig = Signal()
                 sig.chipCode = rec.chipCode
                 sig.chipLabel = rec.chipLabel
@@ -291,6 +320,21 @@ final class BLEManager: NSObject, ObservableObject {
                                                code: codeStr, recordHex: nil, keys: keyStr, addr: codeStr))
             }
         }
+    }
+
+    func syncDeviceRecords() {
+        deviceRecords.removeAll()
+        sendHex("DD0109")
+        append(.sys, "读取设备全部记录 DD0109")
+    }
+
+    func deleteDeviceRecord(at index: Int) {
+        sendHex(CmdTable.deleteDeviceRecord(index))
+        deviceRecords.removeAll { $0.index == index }
+    }
+
+    func transmit(recordHex: String) {
+        sendHex("DD0CA4" + recordHex)
     }
 
     private func setState(_ s: String) {
