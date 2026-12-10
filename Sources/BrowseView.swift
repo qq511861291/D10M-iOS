@@ -219,6 +219,15 @@ struct BrowseView: View {
                                                     recordHex: c.recordHex, deviceIndex: nil, savedId: c.id)
                             } label: {
                                 MPCard {
+                                    if !c.note.isEmpty {
+                                        HStack {
+                                            Text(c.note)
+                                                .font(.system(size: 20, weight: .bold))
+                                                .foregroundColor(MP.title)
+                                                .lineLimit(2)
+                                            Spacer()
+                                        }
+                                    }
                                     HStack {
                                         Text(c.addr ?? c.code)
                                             .font(.system(size: 19, weight: .bold, design: .monospaced))
@@ -231,11 +240,6 @@ struct BrowseView: View {
                                     HStack(spacing: 6) {
                                         Text("\(c.proto) · \(c.freq)M · \(c.width)us")
                                             .font(.system(size: 12)).foregroundColor(MP.gray)
-                                        if !c.note.isEmpty {
-                                            Text("·").font(.system(size: 12)).foregroundColor(MP.gray)
-                                            Text(c.note).font(.system(size: 12, weight: .medium))
-                                                .foregroundColor(MP.blue).lineLimit(1)
-                                        }
                                         Spacer()
                                     }
                                 }
@@ -311,7 +315,7 @@ struct DetailSheet: View {
                                 showRename = true
                             }
                             Text(item.title)
-                                .font(.system(size: 14)).foregroundColor(MP.gray)
+                                .font(.system(size: 17, weight: .medium)).foregroundColor(MP.title)
                                 .lineLimit(1)
                         }
                     }
