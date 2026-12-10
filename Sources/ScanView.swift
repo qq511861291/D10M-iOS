@@ -203,11 +203,21 @@ struct ScanView: View {
                         }
                         HStack(spacing: 8) {
                             TileButton(title: "停止扫描", subtitle: nil) { ble.sendHex("DD0105") }
-                            TileButton(title: "发射该码", subtitle: nil) { ble.sendHex(frame("A2")) }
+                            TileButton(title: "发射该码", subtitle: nil) {
+                                ble.append(.sys, "发射 计数 \(count) → 地址码 \(liveAddr)")
+                                ble.sendHex(frame("A2"))
+                            }
                         }
                         HStack(spacing: 8) {
                             TileButton(title: "保存该组", subtitle: nil) { ble.sendHex(frame("06")) }
                             TileButton(title: "保存进度", subtitle: nil) { ble.sendHex(frame("08")) }
+                        }
+                        TileButton(title: "存进度后发射", subtitle: "先落盘当前计数，再发码") {
+                            ble.append(.sys, "存进度并发射 计数 \(count) → 地址码 \(liveAddr)")
+                            ble.sendHex(frame("08"))
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                ble.sendHex(frame("A2"))
+                            }
                         }
                     }
 
