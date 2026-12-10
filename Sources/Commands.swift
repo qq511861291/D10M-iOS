@@ -31,8 +31,16 @@ enum CmdTable {
     /// 帧里发的是 (选中项-1)，所以 433M → 5
     static let moduleFreqs = ["303", "310", "315", "330", "350", "433", "370", "390", "430", "432", "418", "431", "434"]
 
+    /// 芯片下拉（原版顺序 8 项）
+    static let chips = ["2262", "1527", "1527(不支持)", "23Bit早期", "23Bit后期", "23Bit全部", "61Bit", "无"]
+
+    /// 模块取值：1...13 = 频率表序号+1，0 = 关闭（帧里发 FF）
+    static func moduleByte(_ v: Int) -> String {
+        v <= 0 ? "FF" : String(format: "%02X", min(13, v) - 1)
+    }
+
     static func startReceive(m1: Int, m2: Int, m3: Int, m4: Int) -> String {
-        func two(_ v: Int) -> String { String(format: "0%X", max(0, min(13, v)) - 1) }
+        func two(_ v: Int) -> String { moduleByte(v) }
         return "DD05A1" + two(m1) + two(m2) + two(m3) + two(m4)
     }
 
@@ -65,7 +73,7 @@ enum CmdTable {
     static func scanFrame(code: String, modules: [Int], period: Int, count: Int,
                           chip: Int, forward: Bool, key: String) -> String {
         var s = code
-        for m in modules { s += String(format: "0%X", max(0, min(13, m)) - 1) }
+        for m in modules { s += moduleByte(m) }
         s += String(format: "%02X", period & 0xFF)
         s += "0" + String(chip)
         s += forward ? "00" : "01"
