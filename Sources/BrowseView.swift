@@ -323,6 +323,17 @@ struct DetailSheet: View {
                         }
                     }
 
+                    HStack(spacing: 8) {
+                        MPButton(title: "改用扫描帧发射", style: .soft, small: true) {
+                            if let b = hexBytes(pendingHex.isEmpty ? item.recordHex : pendingHex) {
+                                ble.transmitAsScan(b)
+                            }
+                        }
+                        MPButton(title: "复制待发帧", style: .soft, small: true) {
+                            UIPasteboard.general.string = "DD0CA4" + (pendingHex.isEmpty ? (item.recordHex ?? "") : pendingHex)
+                        }
+                    }
+
                     VStack(alignment: .leading, spacing: 10) {
                         Text("四键（点按翻转 0/1，2262 长按切 F）")
                             .font(.system(size: 14)).foregroundColor(MP.gray)
