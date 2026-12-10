@@ -114,6 +114,30 @@ struct BrowseView: View {
         .navigationViewStyle(.stack)
     }
 
+    /// 键值小标签：上面灰字「键值」，下面符号 0/1/F/H
+    @ViewBuilder
+    private func keyBadge(_ raw: String?) -> some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            Text("键值").font(.system(size: 10)).foregroundColor(MP.gray)
+            Text(keyDisplay(raw))
+                .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                .foregroundColor(MP.green)
+        }
+    }
+
+    /// 设备记录里存的是索引（0/1/2/3），统一转成符号 0/1/F/H
+    private func keyDisplay(_ raw: String?) -> String {
+        guard let r = raw, !r.isEmpty else { return "----" }
+        if r.contains("F") || r.contains("H") { return r }
+        let map = CmdTable.keySymbols
+        var out = ""
+        for ch in r {
+            if let d = Int(String(ch)), d >= 0, d < map.count { out += map[d] }
+            else { out += String(ch) }
+        }
+        return out
+    }
+
     // MARK: - 设备数据
     private var deviceTab: some View {
         VStack(spacing: 12) {
@@ -164,9 +188,7 @@ struct BrowseView: View {
                                             .font(.system(size: 19, weight: .bold, design: .monospaced))
                                             .foregroundColor(Color(red: 0.66, green: 0.09, blue: 0.25))
                                         Spacer()
-                                        Text(r.keyStr)
-                                            .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                                            .foregroundColor(MP.green)
+                                        keyBadge(r.keyStr)
                                     }
                                     HStack {
                                         Text("组:\(r.index) · 计数:\(r.count)")
@@ -233,9 +255,7 @@ struct BrowseView: View {
                                             .font(.system(size: 19, weight: .bold, design: .monospaced))
                                             .foregroundColor(Color(red: 0.66, green: 0.09, blue: 0.25))
                                         Spacer()
-                                        Text(c.keys ?? "----")
-                                            .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                                            .foregroundColor(MP.green)
+                                        keyBadge(c.keys)
                                     }
                                     HStack(spacing: 6) {
                                         Text("\(c.proto) · \(c.freq)M · \(c.width)us")
