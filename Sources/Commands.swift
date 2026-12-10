@@ -73,7 +73,7 @@ enum CmdTable {
     // MARK: - 键值（K1–K4：0 / 1 / F / H）
     static let keySymbols = ["0", "1", "F", "H"]
 
-    /// 0→0、1→3、F→1、H→2（参考版 base-4 权重）
+    /// 1527：0→0、1→3、F→1、H→2（base-4 权重）
     static func keyDigit(_ v: Int) -> Int {
         switch v {
         case 1: return 3
@@ -83,11 +83,20 @@ enum CmdTable {
         }
     }
 
+    /// 2262 是三态芯片（PT2262 的 12 位三态）：0→0、F→1、1→2，base-3
+    static func keyTri(_ v: Int) -> Int {
+        switch v {
+        case 1: return 2
+        case 2: return 1
+        default: return 0
+        }
+    }
+
     static func encodeKey(chip: Int, keys: [Int]) -> Int {
         let k = (0..<4).map { $0 < keys.count ? keys[$0] : 0 }
         var v = 0
         if chip == 0 {
-            for d in k { v = v * 4 + keyDigit(d) }
+            for d in k { v = v * 3 + keyTri(d) }
         } else {
             for d in k { v = v * 2 + (d == 1 ? 1 : 0) }
         }
@@ -98,10 +107,11 @@ enum CmdTable {
     static func decodeKey(chip: Int, byte: Int) -> [Int] {
         var out = [0, 0, 0, 0]
         if chip == 0 {
-            let b = byte & 0xFF
-            for i in 0..<4 {
-                let d = (b >> (2 * (3 - i))) & 0x3
-                out[i] = d == 0 ? 0 : (d == 1 ? 2 : (d == 2 ? 3 : 1))
+            var b = byte & 0xFF
+            for i in (0..<4).reversed() {
+                let d = b % 3
+                b /= 3
+                out[i] = d == 0 ? 0 : (d == 1 ? 2 : 1)
             }
         } else {
             for i in 0..<4 {
@@ -265,7 +275,14 @@ enum CmdTable {
     }
 
     static func recvKey(chip: Int, _ b0: Int, _ b1: Int, _ b2: Int) -> String {
-        if chip == 0 { return base4(b2, 4) }
+        if chip == 0 {
+            // 2262：4 位三态
+            let sym = ["0", "F", "1"]
+            var v = b2 & 0xFF
+            var out: [String] = []
+            for _ in 0..<4 { out.insert(sym[v % 3], at: 0); v /= 3 }
+            return out.joined()
+        }
         let nib = ((b0 << 16) | (b1 << 8) | b2) & 0xF
         var t = String(nib, radix: 2)
         while t.count < 4 { t = "0" + t }
