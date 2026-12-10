@@ -56,17 +56,14 @@ enum CmdTable {
 
     static func chip(_ code: Int) -> ChipDef { chips.first { $0.code == code } ?? chips[0] }
 
-    /// 下发用的芯片字节。部分固件把 2262/1527 的编号是反的，
-    /// 默认按「互换」下发：2262→01、1527→00（可在设置里切回标准）
-    static var swapChip: Bool {
-        get { UserDefaults.standard.object(forKey: "chipSwap") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "chipSwap") }
-    }
+    /// 下发用的芯片字节：直接就是芯片编号本身（与小程序 SCAN_CHIPS 完全一致）
+    /// 2262 = 00、1527 = 01、23Bit早期 = 02、23Bit后期 = 03、23Bit全部 = 04、61Bit = 05
+    /// 不再做任何互换，芯片字节与界面选中的芯片永远一一对应
+    static func chipByte(_ code: Int) -> Int { code & 0xFF }
 
-    static func chipByte(_ code: Int) -> Int {
-        if swapChip && (code == 0 || code == 1) { return code == 0 ? 1 : 0 }
-        return code & 0xFF
-    }
+    /// 小程序里的原始模板帧（用于自检 A/B）
+    static let templateChip00 = "DD0CA2000002005A0001C0000001"   // 2262 模板：芯片 00
+    static let templateChip01 = "DD0CA2000002005A010008000001"   // 1527 模板：芯片 01
 
     // MARK: - 模块字节
     /// 帧内模块字节就是该路下拉的序号（0 = 无）
