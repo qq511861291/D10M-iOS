@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AudioToolbox
 
 struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
@@ -13,8 +14,16 @@ struct SniffView: View {
     @AppStorage("vibrate") private var vibrate = true
 
     @State private var receiving = false
+    @State private var saveTip = ""
 
     private var pickBg: Color { MP.fieldBg }
+
+    private func buzz() {
+        let g = UINotificationFeedbackGenerator()
+        g.prepare()
+        g.notificationOccurred(.success)
+        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    }
 
     private func moduleBox(_ title: String, _ value: Binding<Int>, index: Int) -> some View {
         let list = CmdTable.moduleFreqs[index]
@@ -151,9 +160,11 @@ struct SniffView: View {
                             .background(MP.card)
                             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(.separator), lineWidth: 0.5))
                             Button {
-                                _ = store.add(SavedCode(group: s.group, freq: s.freqLabel, proto: s.chipLabel,
-                                                        width: s.period, code: s.codeStr,
-                                                        recordHex: nil, keys: s.keyStr, addr: s.codeStr))
+                                let added = store.upsert(SavedCode(group: s.group, freq: s.freqLabel, proto: s.chipLabel,
+                                                                   width: s.period, code: s.codeStr,
+                                                                   recordHex: nil, keys: s.keyStr, addr: s.codeStr))
+                                saveTip = added ? "已存入手机码库（第 \(store.items.count) 条）" : "这条已在码库里，已更新为最新"
+                                buzz()
                             } label: {
                                 Text("保存当前信号到手机")
                                     .font(.system(size: 15, weight: .medium))
@@ -162,6 +173,10 @@ struct SniffView: View {
                                     .background(pickBg).cornerRadius(9)
                             }
                             .buttonStyle(.plain)
+                            if !saveTip.isEmpty {
+                                Text(saveTip).font(.system(size: 13)).foregroundColor(MP.green)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                            }
                         } else {
                             Text("暂无接收结果，点「开始接收」后用遥控器按一下")
                                 .font(.system(size: 14)).foregroundColor(.secondary)
@@ -206,8 +221,15 @@ struct SniffView: View {
                 if s.contains("接收") && !s.contains("停止") { receiving = true }
                 if s.contains("停止") || s.contains("待机") { receiving = false }
             }
-            .onChange(of: ble.lastSignal?.rawHex) { _ in
-                if vibrate { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+            .onChange(of: ble.lastSignal?.codeStr) { _ in
+                guard let s = ble.lastSignal else { return }
+                if vibrate { buzz() }
+                if autoSave {
+                    _ = store.upsert(SavedCode(group: s.group, freq: s.freqLabel, proto: s.chipLabel,
+                                               width: s.period, code: s.codeStr,
+                                               recordHex: nil, keys: s.keyStr, addr: s.codeStr))
+                    saveTip = "自动保存：已存入手机码库（第 \(store.items.count) 条）"
+                }
             }
             .navigationTitle("嗅探信号")
             .navigationBarTitleDisplayMode(.inline)
