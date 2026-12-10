@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
+    @AppStorage("pref.darkMode") private var darkMode = false
     @State private var tab = 0
     private let titles = ["设备主页", "扫描发射", "嗅探信号", "浏览数据", "设置"]
 
@@ -32,9 +33,10 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .background(Color.white)
+            .background(MP.card)
         }
-        .background(Color.white.ignoresSafeArea(edges: .bottom))
+        .background(MP.card.ignoresSafeArea(edges: .bottom))
+        .preferredColorScheme(darkMode ? .dark : .light)
     }
 }
 
