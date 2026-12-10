@@ -40,9 +40,8 @@ enum CmdTable {
          FreqItem(code: 2, label: "315M"), FreqItem(code: 3, label: "330M"), FreqItem(code: 4, label: "350M")],
         [FreqItem(code: 1, label: "无"), FreqItem(code: 0, label: "433M")],
         [FreqItem(code: 3, label: "无"), FreqItem(code: 0, label: "370M"), FreqItem(code: 1, label: "390M"),
-         FreqItem(code: 2, label: "430M"), FreqItem(code: 4, label: "432M")],
-        [FreqItem(code: 3, label: "无"), FreqItem(code: 0, label: "418M"), FreqItem(code: 1, label: "434M"),
-         FreqItem(code: 2, label: "431M")]
+         FreqItem(code: 2, label: "430M")],
+        [FreqItem(code: 1, label: "无"), FreqItem(code: 0, label: "418M")]
     ]
 
     static let chips: [ChipDef] = [
@@ -217,6 +216,9 @@ enum CmdTable {
     static func decodeRecord(_ raw: [UInt8]) -> Record? {
         guard raw.count >= 11 else { return nil }
         let b = Array(raw.prefix(11))
+        // 残帧/错位帧过滤：全 00、全 FF、频率码越界、周期为 0 的一律丢掉
+        if b.allSatisfy({ $0 == 0x00 }) || b.allSatisfy({ $0 == 0xFF }) { return nil }
+        if Int(b[0]) > 9 || Int(b[2]) > 5 || Int(b[1]) < 10 { return nil }
         let freqCode = Int(b[0])
         let period = Int(b[1])
         let chipCode = Int(b[2])
