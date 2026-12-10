@@ -18,8 +18,8 @@ struct LibraryView: View {
                 List {
                     ForEach(store.items) { c in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(c.code)
-                                .font(.system(size: 14, weight: .medium, design: .monospaced))
+                            Text(c.addr ?? c.code)
+                                .font(.system(size: 16, weight: .medium, design: .monospaced))
                             Text("\(c.freq)M · \(c.proto) · \(c.width)us · 第\(c.group)组")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
