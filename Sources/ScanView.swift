@@ -4,16 +4,16 @@ struct ScanView: View {
     @ObservedObject private var ble = BLEManager.shared
 
     @AppStorage("scanChip") private var chip = 0
-    @AppStorage("fm1") private var m1 = 2
+    @AppStorage("fm1") private var m1 = 0
     @AppStorage("fm2") private var m2 = 0
     @AppStorage("fm3") private var m3 = 2
     @AppStorage("fm4") private var m4 = 0
     @AppStorage("scanPeriod") private var period = 90
     @AppStorage("scanCount") private var count = 1
     @AppStorage("scanForward") private var forward = true
-    @AppStorage("scanK1") private var k1 = 0
+    @AppStorage("scanK1") private var k1 = 1
     @AppStorage("scanK2") private var k2 = 0
-    @AppStorage("scanK3") private var k3 = 1
+    @AppStorage("scanK3") private var k3 = 0
     @AppStorage("scanK4") private var k4 = 0
     @AppStorage("scanKeyByte") private var keyByte = 0x10
 
@@ -290,6 +290,31 @@ struct ScanView: View {
                     }
 
                     MPCard {
+                        HStack {
+                            Text("协议自检").font(.system(size: 15, weight: .semibold)).foregroundColor(MP.title)
+                            Spacer()
+                            MPPill(text: "定点排查", color: MP.green)
+                        }
+                        Text("下面的按钮不看界面设置，直接发小程序里的原始模板帧。\n点 A 发芯片 00，记录设备发出来的码；再点 B 发芯片 01，记录一次。\n设备出 8 位三态（如 F0110010）= 2262；出 10 位数字 = 1527。")
+                            .font(.system(size: 12)).foregroundColor(MP.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            MPButton(title: "自检A 芯片00", style: .secondary) {
+                                ble.append(.sys, "自检A → \(CmdTable.templateChip00)")
+                                ble.sendHex(CmdTable.templateChip00)
+                            }
+                            MPButton(title: "自检B 芯片01", style: .secondary) {
+                                ble.append(.sys, "自检B → \(CmdTable.templateChip01)")
+                                ble.sendHex(CmdTable.templateChip01)
+                            }
+                        }
+                        Text("A \(CmdTable.templateChip00)")
+                            .font(.system(size: 10, design: .monospaced)).foregroundColor(MP.gray)
+                        Text("B \(CmdTable.templateChip01)")
+                            .font(.system(size: 10, design: .monospaced)).foregroundColor(MP.gray)
+                    }
+
+                    MPCard {
                         LogListView().frame(height: 260)
                     }
                 }
@@ -307,7 +332,7 @@ struct ScanView: View {
                 }
             }
             .onChange(of: ble.scanCounter) { v in
-                if following && v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
+                if following && v > 0 { count = min(chipDef.maxCount, max(1, v)) }
             }
             .onChange(of: chip) { c in
                 following = false
