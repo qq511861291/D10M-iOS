@@ -4,10 +4,10 @@ struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
 
-    @AppStorage("fm1") private var m1 = 3
-    @AppStorage("fm2") private var m2 = 1
-    @AppStorage("fm3") private var m3 = 3
-    @AppStorage("fm4") private var m4 = 1
+    @AppStorage("fm1") private var m1 = 2
+    @AppStorage("fm2") private var m2 = 0
+    @AppStorage("fm3") private var m3 = 2
+    @AppStorage("fm4") private var m4 = 0
     @AppStorage("autoSave") private var autoSave = true
 
     @State private var receiving = false
