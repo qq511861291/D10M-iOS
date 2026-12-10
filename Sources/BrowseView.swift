@@ -97,6 +97,15 @@ struct BrowseView: View {
             .background(MP.bg)
             .navigationTitle("浏览数据")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                if ble.isConnected && ble.deviceRecords.isEmpty { ble.syncDeviceRecords() }
+            }
+            .onChange(of: tab) { t in
+                if t == 0 && ble.isConnected && ble.deviceRecords.isEmpty { ble.syncDeviceRecords() }
+            }
+            .onChange(of: ble.isConnected) { c in
+                if c && tab == 0 && ble.deviceRecords.isEmpty { ble.syncDeviceRecords() }
+            }
             .sheet(item: $detail) { d in
                 DetailSheet(item: d)
             }
@@ -111,7 +120,7 @@ struct BrowseView: View {
                 Text(ble.isConnected ? "已连接设备" : "未连接设备")
                     .font(.system(size: 15)).foregroundColor(MP.gray)
                 Spacer()
-                chipButton("同步设备") { ble.syncDeviceRecords() }
+                chipButton(ble.syncing ? "同步中…" : "同步设备") { ble.syncDeviceRecords() }
                 chipButton("批量处理") { ble.syncDeviceRecords() }
             }
 
@@ -299,7 +308,15 @@ struct DetailSheet: View {
                             pm.wrappedValue.dismiss()
                         }
                         MPButton(title: "转为1527", style: .soft, small: true) {
-                            ble.transmit(recordHex: converted1527())
+                            let hex = converted1527()
+                            if let b = hexBytes(hex) {
+                                let codeStr = CmdTable.recvCode(chip: 1, Int(b[3]), Int(b[4]), Int(b[5]))
+                                _ = store.add(SavedCode(group: 0, freq: item.freq, proto: "1527",
+                                                        width: item.period, code: codeStr,
+                                                        note: "由 \(item.codeStr) 转为1527",
+                                                        recordHex: hex, keys: keyStr, addr: codeStr))
+                                ble.append(.sys, "转为1527 已存入手机：\(codeStr)")
+                            }
                         }
                         MPButton(title: "发射该码", style: .primary, small: true) {
                             ble.transmit(recordHex: pendingHex.isEmpty ? (item.recordHex ?? "") : pendingHex)
