@@ -28,7 +28,7 @@ struct BrowseView: View {
                         .foregroundColor(tab == i ? MP.blue : MP.gray)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
-                        .background(tab == i ? Color.white : Color.clear)
+                        .background(tab == i ? MP.card : Color.clear)
                         .cornerRadius(8)
                 }
                 .buttonStyle(.plain)
@@ -70,7 +70,7 @@ struct BrowseView: View {
                             .font(.system(size: 15))
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(Color.white).cornerRadius(9)
+                    .background(MP.card).cornerRadius(9)
                     .overlay(RoundedRectangle(cornerRadius: 9).stroke(MP.line, lineWidth: 0.8))
 
                     chipButton("去重") { store.dedupe() }
