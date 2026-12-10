@@ -54,6 +54,7 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var deviceState = ""
     @Published var scanCounter: Int = -1
     @Published var scanAddr: String = ""
+    @Published var lastRecord: String = ""
 
     /// 计数 → 8 位三态地址码（0/1/F），6561 = 3^8
     static func tritString(_ n: Int) -> String {
@@ -197,18 +198,36 @@ final class BLEManager: NSObject, ObservableObject {
             }
             return
         }
-        // 扫描进度帧：DD 00 00 XX（每秒 +1，是当前扫描计数）
-        if b0 == 0xDD && data.count == 4 && data[1] == 0x00 && data[2] == 0x00 {
-            let n = Int(data[3])
-            let addr = BLEManager.tritString(n)
-            DispatchQueue.main.async {
-                self.scanCounter = n
-                self.scanAddr = addr
+        // 扫描进度帧：DD 00 00 XX / DD 00 XX / DD 03 XX XX XX
+        if b0 == 0xDD {
+            var progress: Int? = nil
+            if data.count == 4 && data[1] == 0x00 && data[2] == 0x00 { progress = Int(data[3]) }
+            if data.count == 3 && data[1] == 0x00 { progress = (Int(data[1]) << 8) | Int(data[2]) }
+            if data.count == 5 && data[1] == 0x03 {
+                progress = (Int(data[2]) << 16) | (Int(data[3]) << 8) | Int(data[4])
             }
-            append(.sys, "扫描计数 \(n) · 地址码 \(addr)")
-            return
+            if let n = progress {
+                DispatchQueue.main.async { self.scanCounter = n }
+                append(.sys, "扫描计数 \(n)")
+                return
+            }
         }
-        // 0xDD：组号 | 频率索引 | 脉宽us | 协议索引 | 3 字节码值
+
+        // 设备记录帧：DD + 11 字节（频率码|周期|芯片|码4字节|键值...）
+        if b0 == 0xDD && data.count == 12, data[1] <= 9, data[3] <= 5 {
+            let raw = Array(data[1..<12])
+            if let rec = CmdTable.decodeRecord(raw) {
+                DispatchQueue.main.async { self.lastRecord = "\(rec.freq)M · \(rec.chipLabel) · \(rec.period)us · \(rec.code) · K\(rec.keyText)" }
+                if CodeStore.shared.add(SavedCode(group: 0, freq: rec.freq, proto: rec.chipLabel,
+                                                 width: rec.period, code: rec.code,
+                                                 recordHex: rec.hex, keys: rec.keyText)) {
+                    append(.sys, "存入码库：\(rec.freq)M / \(rec.chipLabel) / \(rec.code)")
+                }
+                return
+            }
+        }
+
+        // 学习码帧：DD | 组号 | 频率索引 | 脉宽us | 协议索引 | 码值3字节
         if b0 == 0xDD && data.count >= 8 {
             let idx = Int(data[1])
             let freq = Int(data[2])
