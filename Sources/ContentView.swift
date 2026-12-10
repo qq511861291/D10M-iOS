@@ -42,6 +42,8 @@ struct ContentView: View {
 
 struct DeviceHomeView: View {
     @ObservedObject private var ble = BLEManager.shared
+    @AppStorage("pref.showQuickCmd") private var showQuickCmd = false
+    @AppStorage("pref.showLog") private var showLog = false
     @State private var manualHex = ""
     @AppStorage("fm1") private var fm1 = 2
     @AppStorage("fm2") private var fm2 = 0
@@ -156,7 +158,8 @@ struct DeviceHomeView: View {
                         .font(.system(size: 11, design: .monospaced)).foregroundColor(MP.gray)
                 }
 
-                MPCard {
+                if showQuickCmd {
+                    MPCard {
                     Text("常用指令").font(.system(size: 15, weight: .semibold)).foregroundColor(MP.title)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                         ForEach(CmdTable.common, id: \.hex) { c in
@@ -171,6 +174,7 @@ struct DeviceHomeView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                }
                 }
 
                 MPCard {
@@ -187,7 +191,9 @@ struct DeviceHomeView: View {
                     }
                 }
 
-                MPCard { LogListView().frame(height: 300) }
+                if showLog {
+                    MPCard { LogListView().frame(height: 300) }
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
