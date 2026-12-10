@@ -48,9 +48,9 @@ enum CmdTable {
     static let chips: [ChipDef] = [
         ChipDef(code: 0, label: "2262", period: 90, keyByte: 0xC0, maxCount: 6561, forceModules: nil),
         ChipDef(code: 1, label: "1527", period: 90, keyByte: 0x08, maxCount: 1048576, forceModules: nil),
-        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 3]),
-        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 3]),
-        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 3]),
+        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
+        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
+        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
         ChipDef(code: 5, label: "61Bit", period: 75, keyByte: 0x0C, maxCount: 16777215, forceModules: nil)
     ]
 
