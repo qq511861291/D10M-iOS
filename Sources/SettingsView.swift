@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("chipSwap") private var chipSwap = true
+    @AppStorage("chipSwap") private var chipSwap = false
+    @State private var rawHex = ""
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
 
@@ -73,6 +74,29 @@ struct SettingsView: View {
                             MPButton(title: "恢复默认协议", style: .danger) {
                                 autoHandshake = true
                                 ble.clearLogs()
+                            }
+                        }
+                    }
+
+                    MPSectionLabel(text: "原始指令")
+                    MPCard {
+                        Text("把小程序「待发帧」里的整串 HEX 粘进来直接发，用来对照到底差在哪一位")
+                            .font(.system(size: 12)).foregroundColor(MP.gray)
+                        HStack(spacing: 8) {
+                            TextField("DD0CA30000...", text: $rawHex)
+                                .font(.system(size: 14, design: .monospaced))
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .padding(.horizontal, 10).padding(.vertical, 8)
+                                .background(MP.fieldBg).cornerRadius(8)
+                            MPButton(title: "发送", style: .primary, small: true) {
+                                let h = rawHex.replacingOccurrences(of: " ", with: "")
+                                if h.count >= 2, h.count % 2 == 0 {
+                                    ble.sendHex(h)
+                                    ble.append(.sys, "原始指令 \(h)")
+                                } else {
+                                    ble.append(.sys, "十六进制不合法：\(rawHex)")
+                                }
                             }
                         }
                     }
