@@ -39,33 +39,33 @@ enum CmdTable {
         return "DD0C\(sub)\(a)0\(b)0\(c)0"
     }
 
-    /// 2262 芯片：4 位按键值(0/1/F) 每键 2 bit 打包成一个字节
-    static func keyByte(addr: String, chip: Int) -> UInt8 {
-        let chars = Array(addr.uppercased().suffix(4))
+    /// 按键值(0/1/F) 打包：2262 每键 2 bit（00=0、01=1、11=F）
+    static func keyByte(key: String, chip: Int) -> UInt8 {
+        let chars = Array(key.uppercased())
         var v: UInt8 = 0
-        for (i, c) in chars.enumerated() {
-            if i >= 4 { break }
+        for i in 0..<min(4, chars.count) {
+            let c = chars[i]
             if chip == 0 {
                 if c == "1" { v |= UInt8(0x40 >> (2 * i)) }
                 if c == "F" { v |= UInt8(0xC0 >> (2 * i)) }
             } else {
-                if c == "1" { v |= UInt8(0x08 >> i) }
-                if c == "F" { v |= UInt8(0xF0 >> (i * 4 > 4 ? 4 : 0)) }
+                if c == "1" { v |= UInt8(0x80 >> (2 * i)) }
+                if c == "F" { v |= UInt8(0xC0 >> (2 * i)) }
             }
         }
         return v
     }
 
     /// 扫描/发射帧：DD0CA3=扫描、DD0CA2=发射、DD0C06=保存该组、DD0C08=保存进度
-    /// 结构：前缀 + "0" + Σ(模块-1 + "0") + 周期%02X + "0" + 芯片号 + 正反扫 + 键值字节 + 计数3字节
+    /// 结构：前缀 + Σ("0"+模块序号) + 周期%02X + "0"+芯片号 + 正反扫 + 键值字节 + 计数3字节
     static func scanFrame(code: String, modules: [Int], period: Int, count: Int,
-                          chip: Int, forward: Bool, addr: String) -> String {
-        var s = code + "0"
-        for m in modules { s += String(format: "%X", max(0, m - 1)) + "0" }
+                          chip: Int, forward: Bool, key: String) -> String {
+        var s = code
+        for m in modules { s += String(format: "0%X", max(0, m - 1)) }
         s += String(format: "%02X", period & 0xFF)
         s += "0" + String(chip)
         s += forward ? "00" : "01"
-        s += String(format: "%02X", Int(keyByte(addr: addr, chip: chip)))
+        s += String(format: "%02X", Int(keyByte(key: key, chip: chip)))
         s += String(format: "%02X%02X%02X",
                     (count >> 16) & 0xFF, (count >> 8) & 0xFF, count & 0xFF)
         return s
