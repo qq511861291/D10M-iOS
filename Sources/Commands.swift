@@ -131,6 +131,20 @@ enum CmdTable {
         return s
     }
 
+
+    /// 直接指定键值字节的帧（发射记录时用）
+    static func frameRaw(cmd: String, modules: [Int], period: Int, chip: Int,
+                         direction: Int, keyByte: Int, count: Int) -> String {
+        var s = "DD0C" + cmd
+        for i in 0..<4 { s += moduleByte(i, i < modules.count ? modules[i] : 0) }
+        s += String(format: "%02X", max(10, min(255, period)))
+        s += String(format: "%02X", chip & 0xFF)
+        s += String(format: "%02X", direction == 1 ? 1 : 0)
+        s += String(format: "%02X", keyByte & 0xFF)
+        s += String(format: "%02X%02X%02X", (count >> 16) & 0xFF, (count >> 8) & 0xFF, count & 0xFF)
+        return s
+    }
+
     /// 发射已选记录：DD0CA4 + 11 字节
     static func transmitRecord(_ rec: [UInt8]) -> String {
         var s = "DD0CA4"
