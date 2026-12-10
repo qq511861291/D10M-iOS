@@ -4,10 +4,10 @@ struct ScanView: View {
     @ObservedObject private var ble = BLEManager.shared
 
     @AppStorage("scanChip") private var chip = 0
-    @AppStorage("mod1") private var m1 = 3
-    @AppStorage("mod2") private var m2 = 10
-    @AppStorage("mod3") private var m3 = 9
-    @AppStorage("mod4") private var m4 = 8
+    @AppStorage("mod1") private var m1 = 1
+    @AppStorage("mod2") private var m2 = 1
+    @AppStorage("mod3") private var m3 = 1
+    @AppStorage("mod4") private var m4 = 1
     @AppStorage("scanPeriod") private var period = 90
     @AppStorage("scanCount") private var count = 89
     @AppStorage("scanForward") private var forward = true
@@ -30,23 +30,25 @@ struct ScanView: View {
                            chip: chip, forward: forward, key: keyText)
     }
 
-    private func freqMenu(_ title: String, _ value: Binding<Int>) -> some View {
-        HStack {
-            Text(title).font(.subheadline).foregroundColor(.secondary)
-            Spacer()
-            Picker("", selection: value) {
-                ForEach(1...BLEManager.freqNames.count, id: \.self) { i in
-                    Text("\(BLEManager.freqNames[i - 1])M").tag(i)
-                }
+    private func moduleTile(_ title: String, _ value: Binding<Int>) -> some View {
+        Button {
+            value.wrappedValue = value.wrappedValue >= 6 ? 1 : value.wrappedValue + 1
+        } label: {
+            HStack {
+                Text(title).font(.subheadline).foregroundColor(.secondary)
+                Spacer()
+                Text("\(value.wrappedValue)")
+                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                    .foregroundColor(.blue)
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
+            .padding(.vertical, 9)
+            .padding(.horizontal, 10)
+            .background(Color(.tertiarySystemGroupedBackground))
+            .cornerRadius(10)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 10)
-        .background(Color(.tertiarySystemGroupedBackground))
-        .cornerRadius(10)
+        .buttonStyle(.plain)
     }
+
 
     private func keyTile(_ name: String, _ value: Binding<Int>) -> some View {
         Button {
@@ -93,15 +95,22 @@ struct ScanView: View {
                             .font(.subheadline)
                     }
 
-                    Card(title: "模块频率") {
+                    Card(title: "模块编号") {
                         VStack(spacing: 8) {
                             HStack(spacing: 8) {
-                                freqMenu("模块 1", $m1)
-                                freqMenu("模块 2", $m2)
+                                moduleTile("模块 1", $m1)
+                                moduleTile("模块 2", $m2)
                             }
                             HStack(spacing: 8) {
-                                freqMenu("模块 3", $m3)
-                                freqMenu("模块 4", $m4)
+                                moduleTile("模块 3", $m3)
+                                moduleTile("模块 4", $m4)
+                            }
+                            HStack(spacing: 8) {
+                                Button("全部 = 1") { m1 = 1; m2 = 1; m3 = 1; m4 = 1 }
+                                    .font(.caption)
+                                    .buttonStyle(.bordered)
+                                Text("设备只有 1—6 号模块，四个值一致才生效")
+                                    .font(.caption2).foregroundColor(.secondary)
                             }
                         }
                     }
