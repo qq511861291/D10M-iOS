@@ -15,6 +15,7 @@ struct ScanView: View {
     @AppStorage("scanK2") private var k2 = 0
     @AppStorage("scanK3") private var k3 = 1
     @AppStorage("scanK4") private var k4 = 0
+    @AppStorage("scanKeyByte") private var keyByte = 0x10
 
     /// 是否跟随设备扫到的位置（手动输入计数后立即停止跟随）
     @State private var following = false
@@ -27,8 +28,25 @@ struct ScanView: View {
     private var liveAddr: String { CmdTable.addressCode(chip: chip, count: count) }
 
     private func frame(_ cmd: String) -> String {
-        CmdTable.frame(cmd: cmd, modules: modules, period: period, chip: chip,
-                       forward: forward, keys: keys, count: count)
+        if chip >= 2 {
+            return CmdTable.frameRaw(cmd: cmd, modules: modules, period: period, chip: chip,
+                                     direction: forward ? 0 : 1, keyByte: keyByte, count: count)
+        }
+        return CmdTable.frame(cmd: cmd, modules: modules, period: period, chip: chip,
+                              forward: forward, keys: keys, count: count)
+    }
+
+    /// 切芯片时套用该芯片的默认周期 / 键值 / 最大计数 / 锁定模块
+    private func applyChip(_ c: Int) {
+        let d = CmdTable.chip(c)
+        period = d.period
+        keyByte = d.keyByte
+        let k = CmdTable.decodeKey(chip: c, byte: d.keyByte)
+        k1 = k[0]; k2 = k[1]; k3 = k[2]; k4 = k[3]
+        if let fm = d.forceModules {
+            m1 = fm[0]; m2 = fm[1]; m3 = fm[2]; m4 = fm[3]
+        }
+        count = min(d.maxCount, max(1, count))
     }
 
     private func moduleBox(_ title: String, _ value: Binding<Int>, index: Int) -> some View {
@@ -80,6 +98,8 @@ struct ScanView: View {
                             MPSelectBox(label: "芯片", value: chipDef.label,
                                         options: CmdTable.chips.map { c in (c.label, { chip = c.code }) })
                                 .frame(width: 150)
+                            Text("\(chipDef.period)μs · 键值 \(String(format: "%02X", chipDef.keyByte))")
+                                .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
                             Spacer()
                             Text("正扫").font(.system(size: 15)).foregroundColor(MP.title)
                             Toggle("", isOn: $forward)
@@ -94,6 +114,10 @@ struct ScanView: View {
                         HStack(spacing: 8) {
                             moduleBox("模块 3", $m3, index: 2)
                             moduleBox("模块 4", $m4, index: 3)
+                        }
+                        if chipDef.forceModules != nil {
+                            Text("该芯片模块由固件固定：303 / 433 / 430 / 418")
+                                .font(.system(size: 12)).foregroundColor(MP.gray)
                         }
                     }
 
@@ -111,6 +135,11 @@ struct ScanView: View {
 
                         HStack(spacing: 8) {
                             Text("周期").font(.system(size: 15)).foregroundColor(MP.gray)
+                            if chip >= 2 {
+                                Text("固定").font(.system(size: 11)).foregroundColor(MP.gray)
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(MP.fieldBg).cornerRadius(4)
+                            }
                             MPFieldBox(text: "\(period)")
                             Text("μs").font(.system(size: 14)).foregroundColor(MP.gray)
                             Spacer()
@@ -189,11 +218,29 @@ struct ScanView: View {
                             Text("扫到的位置：计数 \(ble.scanCounter) · \(CmdTable.addressCode(chip: chip, count: ble.scanCounter))（已自动定位）")
                                 .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.green)
                         }
-                        HStack(spacing: 8) {
-                            keyTile("K1", $k1)
-                            keyTile("K2", $k2)
-                            keyTile("K3", $k3)
-                            keyTile("K4", $k4)
+                        if chip >= 2 {
+                            HStack(spacing: 8) {
+                                Text("键值字节").font(.system(size: 14)).foregroundColor(MP.gray)
+                                TextField("10", value: Binding(get: { keyByte },
+                                                              set: { keyByte = max(0, min(255, $0)) }),
+                                          format: .number)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.center)
+                                    .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                                    .frame(width: 76)
+                                    .padding(.vertical, 6)
+                                    .background(MP.fieldBg).cornerRadius(8)
+                                Text("(0x\(String(format: "%02X", keyByte)))")
+                                    .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
+                                Spacer()
+                            }
+                        } else {
+                            HStack(spacing: 8) {
+                                keyTile("K1", $k1)
+                                keyTile("K2", $k2)
+                                keyTile("K3", $k3)
+                                keyTile("K4", $k4)
+                            }
                         }
                     }
 
@@ -260,8 +307,9 @@ struct ScanView: View {
             .onChange(of: ble.scanCounter) { v in
                 if following && v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
             }
-            .onChange(of: chip) { _ in
-                count = min(chipDef.maxCount, max(0, count))
+            .onChange(of: chip) { c in
+                following = false
+                applyChip(c)
             }
         }
         .navigationViewStyle(.stack)
