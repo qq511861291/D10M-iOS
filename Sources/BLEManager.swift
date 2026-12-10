@@ -316,6 +316,16 @@ final class BLEManager: NSObject, ObservableObject {
         handleHandshake(data)
     }
 
+    /// 清掉字节流状态：切换页面 / 停止接收后调用，避免半截记录被拼成乱码
+    func resetStream() {
+        listTimer?.invalidate()
+        listTimer = nil
+        listBuf.removeAll()
+        listExpected = 0
+        pendingCount = false
+        DispatchQueue.main.async { self.syncing = false }
+    }
+
     private func startListSync(expected: Int) {
         listExpected = expected * 11
         listBuf.removeAll()
