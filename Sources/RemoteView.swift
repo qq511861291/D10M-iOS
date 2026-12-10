@@ -1,5 +1,49 @@
 import SwiftUI
 
+// MARK: - 通用小工具
+
+enum CodeKit {
+    static func chipCode(_ proto: String) -> Int {
+        switch proto {
+        case "2262": return 0
+        case "1527": return 1
+        default: return 2
+        }
+    }
+
+    static func parseKeys(_ text: String?) -> [Int] {
+        let t = text ?? "1000"
+        var out: [Int] = []
+        for ch in t.prefix(4) {
+            switch ch {
+            case "1": out.append(1)
+            case "F": out.append(2)
+            case "H": out.append(3)
+            default: out.append(0)
+            }
+        }
+        while out.count < 4 { out.append(0) }
+        return out
+    }
+
+    static func hex(_ b: [UInt8]) -> String {
+        b.map { String(format: "%02X", $0) }.joined()
+    }
+
+    /// 从手机码库里的一条，拼出 11 字节记录
+    static func recordHex(from c: SavedCode) -> String {
+        if let h = c.recordHex, h.count >= 22 { return String(h.prefix(22)) }
+        if let b = CmdTable.record11(freq: c.freq, chipCode: chipCode(c.proto),
+                                     period: c.width, codeStr: c.code,
+                                     keys: parseKeys(c.keys)) {
+            return hex(b)
+        }
+        return ""
+    }
+}
+
+// MARK: - 遥控器列表
+
 struct RemoteView: View {
     @ObservedObject private var remotes = RemoteStore.shared
     @ObservedObject private var store = CodeStore.shared
@@ -9,6 +53,7 @@ struct RemoteView: View {
     @State private var showNew = false
     @State private var newGroupName = ""
     @State private var showGroupAlert = false
+    @State private var opened: Remote? = nil
 
     private var list: [Remote] { remotes.list(group: group) }
 
@@ -58,18 +103,22 @@ struct RemoteView: View {
                     ScrollView {
                         VStack(spacing: 8) {
                             ForEach(list) { r in
-                                MPCard {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(r.name).font(.system(size: 16, weight: .semibold)).foregroundColor(MP.title)
-                                            Text("\(r.group) · \(r.codes.count) 条信号")
-                                                .font(.system(size: 12)).foregroundColor(MP.gray)
+                                Button { opened = r } label: {
+                                    MPCard {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(r.name).font(.system(size: 16, weight: .semibold)).foregroundColor(MP.title)
+                                                Text("\(r.group) · \(keyCount(r)) 个按键")
+                                                    .font(.system(size: 12)).foregroundColor(MP.gray)
+                                            }
+                                            Spacer()
+                                            Image(systemName: "chevron.right")
+                                                .font(.system(size: 13, weight: .semibold))
+                                                .foregroundColor(MP.gray)
                                         }
-                                        Spacer()
-                                        Button("删除") { remotes.remove(r) }
-                                            .font(.system(size: 13)).foregroundColor(MP.red)
                                     }
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
@@ -77,6 +126,9 @@ struct RemoteView: View {
             }
         }
         .sheet(isPresented: $showNew) { NewRemoteView() }
+        .sheet(item: $opened) { r in
+            RemoteDetailSheet(remote: r)
+        }
         .alert("新建分组", isPresented: $showGroupAlert) {
             TextField("分组名称", text: $newGroupName)
             Button("取消", role: .cancel) { newGroupName = "" }
@@ -85,6 +137,10 @@ struct RemoteView: View {
                 newGroupName = ""
             }
         }
+    }
+
+    private func keyCount(_ r: Remote) -> Int {
+        r.keyItems?.count ?? r.codes.count
     }
 
     private func groupRow(_ title: String, _ count: Int, _ g: String?) -> some View {
@@ -102,6 +158,151 @@ struct RemoteView: View {
         .buttonStyle(.plain)
     }
 }
+
+// MARK: - 遥控器详情（点按键就发射）
+
+struct RemoteDetailSheet: View {
+    let remote: Remote
+
+    @ObservedObject private var ble = BLEManager.shared
+    @ObservedObject private var store = CodeStore.shared
+    @ObservedObject private var remotes = RemoteStore.shared
+    @Environment(\.presentationMode) private var pm
+
+    @State private var showRename = false
+    @State private var nameText = ""
+    @State private var flash: String? = nil
+
+    private var keys: [RemoteKey] {
+        if let k = remote.keyItems, !k.isEmpty { return k }
+        // 老数据：只存了码字符串，发的时候用码库/设备记录回查
+        return remote.codes.enumerated().map { i, code in
+            RemoteKey(label: "按键 \(i + 1)", code: code)
+        }
+    }
+
+    private let cols = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(remote.name)
+                        .font(.system(size: 22, weight: .bold)).foregroundColor(MP.title)
+                    HStack(spacing: 6) {
+                        Text("\(keys.count) 个按键")
+                            .font(.system(size: 13)).foregroundColor(MP.gray)
+                        Text(ble.isConnected ? "设备已连接" : "设备未连接")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(ble.isConnected ? MP.green : MP.gray)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background((ble.isConnected ? MP.green : MP.gray).opacity(0.13))
+                            .cornerRadius(6)
+                    }
+                }
+                Spacer()
+                Button {
+                    nameText = remote.name
+                    showRename = true
+                } label: {
+                    Text("编辑").font(.system(size: 14, weight: .medium)).foregroundColor(MP.blue)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(MP.fieldBg).cornerRadius(8)
+                }
+                .buttonStyle(.plain)
+                Button { pm.wrappedValue.dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold)).foregroundColor(MP.gray)
+                        .padding(8)
+                }
+                .buttonStyle(.plain)
+            }
+
+            ScrollView {
+                LazyVGrid(columns: cols, spacing: 10) {
+                    ForEach(keys) { k in
+                        Button { fire(k) } label: {
+                            VStack(spacing: 3) {
+                                Text(k.label)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(MP.navy)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                                if !k.code.isEmpty {
+                                    Text(k.code)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundColor(MP.gray)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 8).padding(.vertical, 14)
+                            .background(flash == k.label ? MP.blue.opacity(0.22) : MP.fieldBg)
+                            .cornerRadius(10)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            if let f = flash {
+                Text(f).font(.system(size: 12)).foregroundColor(MP.gray)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+
+            Text("点一下按键就发一帧（DD0CA4 + 11 字节，单发不重发）。")
+                .font(.system(size: 11)).foregroundColor(MP.gray)
+                .fixedSize(horizontal: false, vertical: true)
+
+            MPButton(title: "删除这个遥控器", style: .danger, small: true) {
+                remotes.remove(remote)
+                pm.wrappedValue.dismiss()
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(MP.bg.ignoresSafeArea())
+        .alert("重命名", isPresented: $showRename) {
+            TextField("遥控器名称", text: $nameText)
+            Button("取消", role: .cancel) {}
+            Button("保存") { remotes.rename(id: remote.id, to: nameText) }
+        }
+    }
+
+    private func fire(_ k: RemoteKey) {
+        guard ble.isConnected else {
+            flash = "设备未连接，先回设备主页连上"
+            return
+        }
+        var hex = k.hex
+        if hex.count < 22 { hex = resolveLegacy(k) }
+        guard hex.count >= 22 else {
+            flash = "这条缺 11 字节记录，去「浏览数据」重发一次该码再建遥控器"
+            return
+        }
+        ble.transmit(recordHex: hex)
+        let msg = "已发 \(k.label)  DD0CA4\(hex.prefix(22))"
+        flash = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            if flash == msg { flash = nil }
+        }
+    }
+
+    /// 老遥控器只存了码字符串，用码库/设备记录回查
+    private func resolveLegacy(_ k: RemoteKey) -> String {
+        if let r = ble.deviceRecords.first(where: { $0.codeStr == k.code }), r.bytes.count >= 11 {
+            return r.hex
+        }
+        if let c = store.items.first(where: { ($0.addr ?? $0.code) == k.code }) {
+            return CodeKit.recordHex(from: c)
+        }
+        return ""
+    }
+}
+
+// MARK: - 新建遥控器
 
 struct NewRemoteView: View {
     @ObservedObject private var store = CodeStore.shared
@@ -129,7 +330,7 @@ struct NewRemoteView: View {
                             TextField("输入遥控器名称", text: $name)
                                 .font(.system(size: 16))
                                 .padding(.horizontal, 12).padding(.vertical, 10)
-                                .background(MP.card).cornerRadius(8)
+                                .background(MP.fieldBg).cornerRadius(8)
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(MP.fieldBorder, lineWidth: 0.8))
                         }
                         Divider().background(MP.line)
@@ -147,7 +348,7 @@ struct NewRemoteView: View {
                                     Image(systemName: "chevron.right").font(.system(size: 12)).foregroundColor(MP.gray)
                                 }
                                 .padding(.horizontal, 12).padding(.vertical, 10)
-                                .background(MP.card).cornerRadius(8)
+                                .background(MP.fieldBg).cornerRadius(8)
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(MP.fieldBorder, lineWidth: 0.8))
                             }
                         }
@@ -173,23 +374,27 @@ struct NewRemoteView: View {
                     .background(MP.card).cornerRadius(9)
                     .overlay(RoundedRectangle(cornerRadius: 9).stroke(MP.line, lineWidth: 0.8))
 
-                    if rows.isEmpty {
+                    if candidates.isEmpty {
                         MPCard {
-                            Text(src == 0 ? "暂无手机信号数据。" : "暂无设备信号数据。")
+                            Text(src == 0 ? "暂无手机信号数据。" : "暂无设备信号数据，先去设备主页「读全部记录」。")
                                 .font(.system(size: 15)).foregroundColor(MP.gray)
                                 .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 16)
                         }
                     } else {
                         VStack(spacing: 8) {
-                            ForEach(rows) { row in
+                            ForEach(candidates) { row in
                                 Button { toggle(row.code) } label: {
                                     MPCard {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 3) {
+                                                Text(row.label)
+                                                    .font(.system(size: 15, weight: .semibold))
+                                                    .foregroundColor(MP.title)
                                                 Text(row.code)
-                                                    .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                                                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
                                                     .foregroundColor(MP.navy)
-                                                Text(row.sub).font(.system(size: 12)).foregroundColor(MP.gray)
+                                                Text("\(row.chip) · \(row.freq)M · \(row.period)us")
+                                                    .font(.system(size: 12)).foregroundColor(MP.gray)
                                             }
                                             Spacer()
                                             Image(systemName: picked.contains(row.code) ? "checkmark.circle.fill" : "circle")
@@ -207,8 +412,15 @@ struct NewRemoteView: View {
 
                     MPButton(title: "创建遥控器", style: canCreate ? .primary : .soft) {
                         guard canCreate else { return }
+                        let chosen = candidates.filter { picked.contains($0.code) }
+                        if chosen.isEmpty {
+                            ble.append(.sys, "选中的信号拼不出 11 字节记录，换个来源试试")
+                            return
+                        }
                         remotes.add(Remote(name: name.trimmingCharacters(in: .whitespaces),
-                                           group: group, codes: Array(picked)))
+                                           group: group,
+                                           codes: chosen.map { $0.code },
+                                           keyItems: chosen))
                         pm.wrappedValue.dismiss()
                     }
                     .opacity(canCreate ? 1 : 0.55)
@@ -226,26 +438,33 @@ struct NewRemoteView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
-    struct SignalRow: Identifiable {
-        var id: String { code }
-        let code: String
-        let sub: String
-    }
-
-    private var rows: [SignalRow] {
-        var out: [SignalRow] = []
+    private var candidates: [RemoteKey] {
+        var out: [RemoteKey] = []
         if src == 0 {
+            var i = 0
             for c in store.items {
+                i += 1
                 let code = c.addr ?? c.code
                 if !search.isEmpty && !code.contains(search.uppercased()) { continue }
-                out.append(SignalRow(code: code, sub: "\(c.proto) · \(c.freq)M · \(c.width)us"))
+                out.append(RemoteKey(label: "手机数据 #\(i)",
+                                     code: code,
+                                     hex: CodeKit.recordHex(from: c),
+                                     chip: c.proto,
+                                     freq: c.freq,
+                                     period: c.width))
             }
         } else {
             for r in ble.deviceRecords {
                 if !search.isEmpty && !r.codeStr.contains(search.uppercased()) { continue }
-                out.append(SignalRow(code: r.codeStr, sub: "设备组\(r.index) · \(r.chipLabel) · \(r.freq)M"))
+                out.append(RemoteKey(label: "设备数据 #\(r.index)",
+                                     code: r.codeStr,
+                                     hex: r.hex,
+                                     chip: r.chipLabel,
+                                     freq: r.freq,
+                                     period: r.period))
             }
         }
         return out
