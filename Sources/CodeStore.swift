@@ -15,6 +15,8 @@ struct SavedCode: Identifiable, Codable {
     var recordHex: String? = nil
     /// K1–K4 键值文本（0/1/F/H）
     var keys: String? = nil
+    /// 与「实时地址码」同格式的显示码
+    var addr: String? = nil
 }
 
 final class CodeStore: ObservableObject {
