@@ -178,12 +178,19 @@ final class BLEManager: NSObject, ObservableObject {
         }
     }
 
+    /// 写入回执信号：用 withResponse 写时等设备确认，避免连发时后几帧被丢
+    private var ackSem: DispatchSemaphore?
+
     func sendData(_ data: Data) {
         guard let p = peripheral, let ch = writeChar else {
             append(.sys, "未连接或未找到 FFE1 特征")
             return
         }
-        let mtu = p.maximumWriteValueLength(for: .withoutResponse)
+        // 特征同时支持 write 与 writeNR 时优先用带回执的 write：
+        // 连发多条指令时只有带回执才能保证上一帧已被设备接收
+        let useAck = ch.properties.contains(.write)
+        let type: CBCharacteristicWriteType = useAck ? .withResponse : .withoutResponse
+        let mtu = p.maximumWriteValueLength(for: type)
         let chunkSize = max(20, min(mtu, 182))
         writeQueue.async { [weak self] in
             guard let self = self else { return }
@@ -192,11 +199,24 @@ final class BLEManager: NSObject, ObservableObject {
                 let end = min(idx + chunkSize, data.count)
                 let chunk = data.subdata(in: idx..<end)
                 self.append(.tx, chunk.hexString)
-                p.writeValue(chunk, for: ch, type: .withoutResponse)
+                if useAck {
+                    let sem = DispatchSemaphore(value: 0)
+                    self.ackSem = sem
+                    p.writeValue(chunk, for: ch, type: .withResponse)
+                    _ = sem.wait(timeout: .now() + 0.6)
+                    Thread.sleep(forTimeInterval: 0.02)
+                } else {
+                    p.writeValue(chunk, for: ch, type: .withoutResponse)
+                    Thread.sleep(forTimeInterval: 0.04)
+                }
                 idx = end
-                Thread.sleep(forTimeInterval: 0.03)
             }
         }
+    }
+
+    var writeModeText: String {
+        guard let ch = writeChar else { return "无写入特征" }
+        return ch.properties.contains(.write) ? "write(带回执)" : "writeNR"
     }
 
     // MARK: - 日志
@@ -270,7 +290,7 @@ final class BLEManager: NSObject, ObservableObject {
 
         // 3) 平时：单字节状态 / DD 帧 / 握手帧
         if bytes.count == 1 && !(data[0] == 0xDD) {
-            if [0x02, 0xA1, 0xA0, 0x66].contains(bytes[0]) {
+            if [0x02, 0xA1, 0xA0, 0x66, 0x65].contains(bytes[0]) {
                 handleCodeFrame(data)
             } else {
                 handleHandshake(data)
@@ -347,6 +367,7 @@ final class BLEManager: NSObject, ObservableObject {
             case 0xA1: setState("接收中，等遥控器触发")
             case 0xA0: setState("已停止")
             case 0x66: setState("存储已满")
+            case 0x65: setState("发射/扫描已完成")
             default: break
             }
             return
@@ -639,6 +660,7 @@ extension BLEManager: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral,
                     didWriteValueFor characteristic: CBCharacteristic,
                     error: Error?) {
+        ackSem?.signal()
         if let e = error {
             append(.sys, "写入失败 \(characteristic.uuid.uuidString): \(e.localizedDescription)")
         }
