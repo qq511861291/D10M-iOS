@@ -21,10 +21,7 @@ struct ScanView: View {
     private var chipDef: ChipDef { CmdTable.chip(chip) }
     private var keyText: String { keys.map { CmdTable.keySymbols[$0] }.joined() }
 
-    private var liveAddr: String {
-        if ble.scanCounter >= 0 { return CmdTable.addressCode(chip: chip, count: ble.scanCounter) }
-        return CmdTable.addressCode(chip: chip, count: count)
-    }
+    private var liveAddr: String { CmdTable.addressCode(chip: chip, count: count) }
 
     private func frame(_ cmd: String) -> String {
         CmdTable.frame(cmd: cmd, modules: modules, period: period, chip: chip,
@@ -130,7 +127,19 @@ struct ScanView: View {
 
                         HStack(spacing: 8) {
                             Text("计数").font(.system(size: 15)).foregroundColor(MP.gray)
-                            MPFieldBox(text: "\(count)")
+                            TextField("", value: Binding(get: { count },
+                                                         set: { count = min(chipDef.maxCount, max(0, $0)) }),
+                                      format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.center)
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundColor(MP.title)
+                                .frame(width: 88)
+                                .padding(.vertical, 7)
+                                .background(MP.fieldBg)
+                                .cornerRadius(8)
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(MP.blue, lineWidth: 1))
                             Spacer()
                             Text("/ \(chipDef.maxCount)").font(.system(size: 15)).foregroundColor(MP.gray)
                         }
@@ -171,7 +180,7 @@ struct ScanView: View {
                             .background(MP.fieldBg.opacity(0.75))
                             .cornerRadius(9)
                         if ble.scanCounter >= 0 {
-                            Text("设备实时：计数 \(ble.scanCounter) · \(CmdTable.addressCode(chip: chip, count: ble.scanCounter))")
+                            Text("扫到的位置：计数 \(ble.scanCounter) · \(CmdTable.addressCode(chip: chip, count: ble.scanCounter))（已自动定位）")
                                 .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.green)
                         }
                         HStack(spacing: 8) {
@@ -221,6 +230,12 @@ struct ScanView: View {
             .background(MP.bg)
             .navigationTitle("扫描与发射")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: ble.scanCounter) { v in
+                if v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
+            }
+            .onChange(of: chip) { _ in
+                count = min(chipDef.maxCount, max(0, count))
+            }
         }
         .navigationViewStyle(.stack)
     }
