@@ -290,7 +290,6 @@ struct ScanView: View {
                                 let fA3 = frame("A3")
                                 prepareDevice {
                                     ble.sendHex(fA3)
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ble.sendHex("DD0107") }
                                 }
                                 following = true
                                 ble.append(.sys, "开始扫描 计数 \(count) → \(liveAddr)")
@@ -301,20 +300,17 @@ struct ScanView: View {
                             }
                         }
                         HStack(spacing: 8) {
-                            MPButton(title: "发射该码（连发3）") {
+                            MPButton(title: "发射该码") {
                                 following = false
-                                let f8 = frame("08")   // 先把当前位置写进设备，再发
                                 let f = frame("A2")
                                 ble.append(.sys, "发射 \(chipDef.label)（芯片字节 \(String(format: "%02X", CmdTable.chipByte(chip)))）计数 \(count) → \(liveAddr)")
-                                ble.append(.sys, "先存位置 \(f8)")
-                                ble.append(.sys, "再发射 \(f)，连发 3 次")
+                                ble.append(.sys, "只发一次 \(f)，等设备 65 回执")
+                                // 与小程序一致：单帧发出等 ACK，不预发 08、不重复连发
                                 prepareDevice {
-                                    ble.sendHex(f8)
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ble.armStateRead(); ble.sendHex("DD0107") }
-                                    for i in 0..<3 {
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + Double(i) * 0.35) {
-                                            ble.sendHex(f)
-                                        }
+                                    ble.sendHex(f)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                                        ble.armStateRead()
+                                        ble.sendHex("DD0107")
                                     }
                                 }
                             }
