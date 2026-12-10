@@ -4,6 +4,7 @@ import AudioToolbox
 
 struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
+    @AppStorage("pref.showLog") private var showLog = false
     @ObservedObject private var store = CodeStore.shared
 
     @AppStorage("fm1") private var m1 = 2
@@ -210,8 +211,10 @@ struct SniffView: View {
                         }
                     }
 
-                    Card {
-                        LogListView().frame(height: 240)
+                    if showLog {
+                        Card {
+                            LogListView().frame(height: 240)
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
