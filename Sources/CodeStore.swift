@@ -11,6 +11,10 @@ struct SavedCode: Identifiable, Codable {
     var width: Int
     var code: String
     var note: String = ""
+    /// 设备 11 字节记录的原始十六进制（存在则可「发射已选」）
+    var recordHex: String? = nil
+    /// K1–K4 键值文本（0/1/F/H）
+    var keys: String? = nil
 }
 
 final class CodeStore: ObservableObject {
