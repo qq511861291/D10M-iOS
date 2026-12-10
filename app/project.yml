@@ -1,0 +1,40 @@
+name: D10MTool
+options:
+  bundleIdPrefix: cn.d10m
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  D10MTool:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: D10M工具
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIRequiredDeviceCapabilities:
+          - arm64
+          - bluetooth-le
+        NSBluetoothAlwaysUsageDescription: 需要蓝牙权限才能连接 D10M 设备并进行调试。
+        NSBluetoothPeripheralUsageDescription: 需要蓝牙权限才能连接 D10M 设备并进行调试。
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.d10m.tool
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: "NO"
+        DEVELOPMENT_TEAM: ""
+        ONLY_ACTIVE_ARCH: "NO"
+        ARCHS: "arm64"
+        SUPPORTS_MACCATALYST: "NO"
