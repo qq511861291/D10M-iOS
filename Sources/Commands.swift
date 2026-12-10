@@ -56,6 +56,18 @@ enum CmdTable {
 
     static func chip(_ code: Int) -> ChipDef { chips.first { $0.code == code } ?? chips[0] }
 
+    /// 下发用的芯片字节。部分固件把 2262/1527 的编号是反的，
+    /// 默认按「互换」下发：2262→01、1527→00（可在设置里切回标准）
+    static var swapChip: Bool {
+        get { UserDefaults.standard.object(forKey: "chipSwap") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "chipSwap") }
+    }
+
+    static func chipByte(_ code: Int) -> Int {
+        if swapChip && (code == 0 || code == 1) { return code == 0 ? 1 : 0 }
+        return code & 0xFF
+    }
+
     // MARK: - 模块字节
     /// 帧内模块字节就是该路下拉的序号（0 = 无）
     static func moduleByte(_ moduleIndex: Int, _ code: Int) -> String {
@@ -134,7 +146,7 @@ enum CmdTable {
         var s = "DD0C" + cmd
         for i in 0..<4 { s += moduleByte(i, i < modules.count ? modules[i] : 0) }
         s += String(format: "%02X", max(10, min(255, period)))
-        s += String(format: "%02X", chip & 0xFF)
+        s += String(format: "%02X", chipByte(chip))
         s += forward ? "00" : "01"
         s += String(format: "%02X", encodeKey(chip: chip, keys: keys))
         s += String(format: "%02X%02X%02X",
@@ -149,7 +161,7 @@ enum CmdTable {
         var s = "DD0C" + cmd
         for i in 0..<4 { s += moduleByte(i, i < modules.count ? modules[i] : 0) }
         s += String(format: "%02X", max(10, min(255, period)))
-        s += String(format: "%02X", chip & 0xFF)
+        s += String(format: "%02X", chipByte(chip))
         s += String(format: "%02X", direction == 1 ? 1 : 0)
         s += String(format: "%02X", keyByte & 0xFF)
         s += String(format: "%02X%02X%02X", (count >> 16) & 0xFF, (count >> 8) & 0xFF, count & 0xFF)
