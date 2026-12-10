@@ -66,10 +66,32 @@ enum CmdTable {
 
     // MARK: - 模块字节
     /// 帧内模块字节就是该路下拉的序号（0 = 无）
-    static func moduleByte(_ moduleIndex: Int, _ code: Int) -> String {
+    /// 每一路「关闭」用的码：就是该路选项表里 label = 无 的那一项
+    static func offCode(_ moduleIndex: Int) -> Int {
         let list = moduleFreqs[min(moduleIndex, 3)]
-        let valid = list.contains { $0.code == code } ? code : 0
-        return String(format: "%02X", valid)
+        return list.first { $0.label == "无" }?.code ?? 0
+    }
+
+    /// 存量的旧取值（我早期表里有 431/434/432 等已纠正掉的项）要归一成「无」，
+    /// 否则会落到默认值 0 上，等于把这一路强行打开
+    static func normalizeModule(_ moduleIndex: Int, _ code: Int) -> Int {
+        let list = moduleFreqs[min(moduleIndex, 3)]
+        return list.contains { $0.code == code } ? code : offCode(moduleIndex)
+    }
+
+    static func moduleByte(_ moduleIndex: Int, _ code: Int) -> String {
+        String(format: "%02X", normalizeModule(moduleIndex, code))
+    }
+
+    /// 启动时把存量的四路模块取值归一：不在当前表里的一律改成「无」，避免静默变成打开
+    static func sanitizeStoredModules() {
+        let keys = ["fm1", "fm2", "fm3", "fm4"]
+        for (i, k) in keys.enumerated() {
+            let cur = UserDefaults.standard.object(forKey: k) as? Int
+            let def = [2, 0, 2, 0][i]
+            let v = normalizeModule(i, cur ?? def)
+            UserDefaults.standard.set(v, forKey: k)
+        }
     }
 
     static func startReceive(_ m: [Int]) -> String {
