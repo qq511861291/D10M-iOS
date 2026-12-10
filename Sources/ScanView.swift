@@ -53,6 +53,22 @@ struct ScanView: View {
     }
 
     /// 切芯片时套用该芯片的默认周期 / 键值 / 最大计数 / 锁定模块
+    struct JumpPoint: Identifiable, Hashable {
+        let value: Int
+        let title: String
+        var id: Int { value }
+    }
+
+    private var jumpPoints: [JumpPoint] {
+        let maxV = chipDef.maxCount
+        var out: [JumpPoint] = [JumpPoint(value: 1, title: "起点")]
+        for v in [10000, 100000, 500000, 1000000] where v < maxV {
+            out.append(JumpPoint(value: v, title: v >= 10000 ? "\(v / 10000)万" : "\(v)"))
+        }
+        out.append(JumpPoint(value: maxV, title: maxV >= 10000 ? "\(maxV / 10000)万" : "\(maxV)"))
+        return out
+    }
+
     private func pickChip(_ c: ChipDef) {
         chip = c.code
         count = forward ? 1 : c.maxCount
@@ -226,31 +242,80 @@ struct ScanView: View {
 
                         HStack(spacing: 8) {
                             Text("计数").font(.system(size: 15)).foregroundColor(MP.gray)
-                            TextField("", value: Binding(get: { count },
-                                                         set: {
+                            TextField("", text: Binding(get: { "\(count)" },
+                                                        set: {
                                                             following = false
-                                                            count = min(chipDef.maxCount, max(1, $0))
-                                                         }),
-                                      format: .number)
+                                                            let digits = $0.filter { $0.isNumber }
+                                                            if digits.isEmpty { return }
+                                                            if let v = Int(digits) {
+                                                                count = min(chipDef.maxCount, max(1, v))
+                                                            }
+                                                        }))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.center)
                                 .font(.system(size: 17, weight: .medium))
                                 .foregroundColor(MP.title)
-                                .frame(width: 88)
+                                .frame(minWidth: 110)
                                 .padding(.vertical, 7)
                                 .background(MP.fieldBg)
                                 .cornerRadius(8)
                                 .overlay(RoundedRectangle(cornerRadius: 8)
                                     .stroke(MP.blue, lineWidth: 1))
                             Spacer()
-                            Text("/ \(chipDef.maxCount)").font(.system(size: 15)).foregroundColor(MP.gray)
+                            Text("/ \(chipDef.maxCount)")
+                                .font(.system(size: 13, design: .monospaced)).foregroundColor(MP.gray)
                         }
+
+                        // 全量程滑杆：1 … 上限，步长按量程自适应（1527 上限 1048576）
                         Slider(value: Binding(get: { Double(min(count, chipDef.maxCount)) },
-                                              set: { count = max(1, Int($0)) }),
-                               in: 1...Double(min(chipDef.maxCount, 10000)), step: 1).accentColor(MP.blue)
+                                              set: { count = max(1, Int($0.rounded())) }),
+                               in: 1...Double(chipDef.maxCount),
+                               step: Double(max(1, chipDef.maxCount / 1000)))
+                            .accentColor(MP.blue)
+                        Text("拖到最右就是上限 \(chipDef.maxCount)")
+                            .font(.system(size: 11)).foregroundColor(MP.gray)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        // 大步跳：万级 / 千级
+                        if chipDef.maxCount > 9999 {
+                            HStack(spacing: 6) {
+                                ForEach([-100000, -10000, -1000, 1000, 10000, 100000], id: \.self) { d in
+                                    Button {
+                                        following = false
+                                        count = min(chipDef.maxCount, max(1, count + d))
+                                    } label: {
+                                        Text(d > 0 ? "+\(d / 1000)k" : "\(d / 1000)k")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundColor(MP.blue)
+                                            .frame(maxWidth: .infinity).padding(.vertical, 8)
+                                            .background(MP.fieldBg).cornerRadius(8)
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+
+                        // 一键定位
+                        HStack(spacing: 6) {
+                            ForEach(jumpPoints) { p in
+                                Button {
+                                    following = false
+                                    count = min(chipDef.maxCount, max(1, p.value))
+                                    toast("已定位到 \(count)")
+                                } label: {
+                                    Text(p.title)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundColor(p.value == count ? .white : MP.blue)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 9)
+                                        .background(p.value == count ? MP.blue : MP.fieldBg)
+                                        .cornerRadius(8)
+                                }.buttonStyle(.plain)
+                            }
+                        }
+
                         HStack(spacing: 8) {
                             ForEach([-10, -1, 1, 10], id: \.self) { d in
                                 Button {
+                                    following = false
                                     count = min(chipDef.maxCount, max(1, count + d))
                                 } label: {
                                     Text(d > 0 ? "+\(d)" : "\(d)")
