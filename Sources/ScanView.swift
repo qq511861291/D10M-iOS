@@ -201,10 +201,14 @@ struct ScanView: View {
                         }
                         HStack(spacing: 8) {
                             MPButton(title: "发射该码（连发3）") {
+                                let f8 = frame("08")   // 先把当前位置写进设备，再发
                                 let f = frame("A2")
-                                ble.append(.sys, "发射 计数 \(count) → \(liveAddr) / 帧 \(f)，连发 3 次")
+                                ble.append(.sys, "发射 计数 \(count) → \(liveAddr)")
+                                ble.append(.sys, "先存位置 \(f8)")
+                                ble.append(.sys, "再发射 \(f)，连发 3 次")
+                                ble.sendHex(f8)
                                 for i in 0..<3 {
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.35) {
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25 + Double(i) * 0.35) {
                                         ble.sendHex(f)
                                     }
                                 }
