@@ -27,6 +27,20 @@ struct ScanView: View {
 
     private var liveAddr: String { CmdTable.addressCode(chip: chip, count: count) }
 
+    /// 本地这一次真正下发出去的键值字节
+    private var frameKeyByte: Int {
+        chip >= 2 ? keyByte : CmdTable.encodeKey(chip: chip, keys: keys)
+    }
+
+    /// 设备回读与本地不一致时的说明
+    private var difffText: String {
+        var parts: [String] = []
+        if ble.devChip != chip { parts.append("芯片 设备=\(CmdTable.chip(ble.devChip).label) 本地=\(chipDef.label)") }
+        if ble.devKey != frameKeyByte { parts.append("键值 设备=\(String(format: "%02X", ble.devKey)) 本地=\(String(format: "%02X", frameKeyByte))") }
+        if ble.devCount != count { parts.append("计数 设备=\(ble.devCount) 本地=\(count)") }
+        return "不一致：" + parts.joined(separator: "，")
+    }
+
     private func frame(_ cmd: String) -> String {
         if chip >= 2 {
             return CmdTable.frameRaw(cmd: cmd, modules: modules, period: period, chip: chip,
@@ -248,6 +262,8 @@ struct ScanView: View {
                         HStack(spacing: 8) {
                             MPButton(title: "开始扫描（\(forward ? "正扫" : "反扫")）", style: .primary) {
                                 ble.sendHex(frame("A3"))
+                                ble.armStateRead()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ble.sendHex("DD0107") }
                                 following = true
                                 ble.append(.sys, "开始扫描 计数 \(count) → \(liveAddr)")
                             }
@@ -265,6 +281,8 @@ struct ScanView: View {
                                 ble.append(.sys, "先存位置 \(f8)")
                                 ble.append(.sys, "再发射 \(f)，连发 3 次")
                                 ble.sendHex(f8)
+                                ble.armStateRead()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { ble.sendHex("DD0107") }
                                 for i in 0..<3 {
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25 + Double(i) * 0.35) {
                                         ble.sendHex(f)
@@ -287,6 +305,29 @@ struct ScanView: View {
                             .font(.system(size: 11, design: .monospaced)).foregroundColor(MP.gray)
                         Text("A2 \(frame("A2"))")
                             .font(.system(size: 11, design: .monospaced)).foregroundColor(MP.gray)
+                    }
+
+                    MPCard {
+                        HStack(spacing: 8) {
+                            Text("设备回读").font(.system(size: 15, weight: .semibold)).foregroundColor(MP.title)
+                            Spacer()
+                            Button("读回") {
+                                ble.armStateRead()
+                                ble.sendHex("DD0107")
+                            }.font(.system(size: 14)).foregroundColor(MP.blue)
+                        }
+                        if ble.devChip < 0 {
+                            Text("点「读回」向设备要一次当前参数（DD0107）")
+                                .font(.system(size: 12)).foregroundColor(MP.gray)
+                        } else {
+                            Text("\(CmdTable.chip(ble.devChip).label) · \(ble.devPeriod)μs · 键值 \(String(format: "%02X", ble.devKey)) · 计数 \(ble.devCount)")
+                                .font(.system(size: 13, design: .monospaced)).foregroundColor(MP.navy)
+                            Text("地址码 \(CmdTable.addressCode(chip: ble.devChip, count: max(1, ble.devCount)))")
+                                .font(.system(size: 13, design: .monospaced)).foregroundColor(MP.navy)
+                            let same = ble.devChip == chip && ble.devKey == frameKeyByte && ble.devCount == count
+                            Text(same ? "与本地设置一致" : difffText)
+                                .font(.system(size: 12)).foregroundColor(same ? MP.green : MP.red)
+                        }
                     }
 
                     MPCard {
