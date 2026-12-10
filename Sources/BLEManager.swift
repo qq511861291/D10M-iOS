@@ -52,6 +52,19 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var autoHandshake = true
     @Published var lastCode = ""
     @Published var deviceState = ""
+    @Published var scanCounter: Int = -1
+    @Published var scanAddr: String = ""
+
+    /// 计数 → 8 位三态地址码（0/1/F），6561 = 3^8
+    static func tritString(_ n: Int) -> String {
+        var v = max(0, min(6560, n))
+        var digits = [Int](repeating: 0, count: 8)
+        for i in (0..<8).reversed() {
+            digits[i] = v % 3
+            v /= 3
+        }
+        return digits.map { $0 == 2 ? "F" : "\($0)" }.joined()
+    }
 
     static let freqNames = ["303","310","315","330","350","370","390","418","430","433","432","431","434","433.92"]
     static let protoNames = ["2262","1527","23Bit","32Bit","64Bit","60Bit","61Bit","52Bit","5326","28Bit","50Bit","56Bit","72Bit","68Bit"]
@@ -182,6 +195,17 @@ final class BLEManager: NSObject, ObservableObject {
             case 0x66: setState("存储已满")
             default: break
             }
+            return
+        }
+        // 扫描进度帧：DD 00 00 XX（每秒 +1，是当前扫描计数）
+        if b0 == 0xDD && data.count == 4 && data[1] == 0x00 && data[2] == 0x00 {
+            let n = Int(data[3])
+            let addr = BLEManager.tritString(n)
+            DispatchQueue.main.async {
+                self.scanCounter = n
+                self.scanAddr = addr
+            }
+            append(.sys, "扫描计数 \(n) · 地址码 \(addr)")
             return
         }
         // 0xDD：组号 | 频率索引 | 脉宽us | 协议索引 | 3 字节码值
