@@ -64,8 +64,8 @@ struct BrowseView: View {
                 List {
                     ForEach(filtered) { c in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(c.code)
-                                .font(.system(size: 14, weight: .medium, design: .monospaced))
+                            Text(c.addr ?? c.code)
+                                .font(.system(size: 16, weight: .medium, design: .monospaced))
                             Text("\(c.freq)M · \(c.proto) · \(c.width)us · K\(c.keys ?? "----")")
                                 .font(.caption2).foregroundColor(.secondary)
                             HStack(spacing: 8) {
