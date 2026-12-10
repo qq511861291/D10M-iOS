@@ -30,6 +30,10 @@ struct SniffView: View {
         .cornerRadius(10)
     }
 
+    private var startFrame: String {
+        CmdTable.startReceive(m1: m1, m2: m2, m3: m3, m4: m4)
+    }
+
     var body: some View {
         NavigationView {
             ScrollView {
