@@ -200,9 +200,14 @@ struct ScanView: View {
                             MPButton(title: "停止扫描") { ble.sendHex("DD0105") }
                         }
                         HStack(spacing: 8) {
-                            MPButton(title: "发射该码") {
-                                ble.append(.sys, "发射 计数 \(count) → \(liveAddr) / 帧 \(frame("A2"))")
-                                ble.sendHex(frame("A2"))
+                            MPButton(title: "发射该码（连发3）") {
+                                let f = frame("A2")
+                                ble.append(.sys, "发射 计数 \(count) → \(liveAddr) / 帧 \(f)，连发 3 次")
+                                for i in 0..<3 {
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.35) {
+                                        ble.sendHex(f)
+                                    }
+                                }
                             }
                             MPButton(title: "保存该组") { ble.sendHex(frame("06")) }
                         }
