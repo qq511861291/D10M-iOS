@@ -209,7 +209,7 @@ enum CmdTable {
                       code: code, keys: keys)
     }
 
-    private static func base4(_ value: Int, _ width: Int) -> String {
+    static func base4(_ value: Int, _ width: Int) -> String {
         let sym = ["0", "F", "H", "1"]
         var v = max(0, value)
         var s = ""
@@ -227,5 +227,34 @@ enum CmdTable {
             if let i = sym.firstIndex(of: String(c)) { return i }
             return 0
         }
+    }
+
+    // MARK: - 接收结果显示（与小程序一致：0/F/H/1 四态，2262 用 0/F/1 三态）
+    static func tri3(_ value: Int, _ width: Int) -> String {
+        let sym = ["0", "F", "1"]
+        var v = max(0, value), out = ""
+        for _ in 0..<width { out = sym[v % 3] + out; v /= 3 }
+        return out
+    }
+
+    /// 2262 = 16bit 码值 + 1；1527 = 20bit，低 4 位是按键；其它 = 24bit 原码
+    static func recvCount(chip: Int, _ b0: Int, _ b1: Int, _ b2: Int) -> Int {
+        if chip == 0 { return ((b0 << 8) | b1) + 1 }
+        if chip == 1 { return (((b0 << 16) | (b1 << 8) | b2) >> 4) + 1 }
+        return (b0 << 16) | (b1 << 8) | b2
+    }
+
+    static func recvCode(chip: Int, _ b0: Int, _ b1: Int, _ b2: Int) -> String {
+        if chip == 0 { return tri3((b0 << 8) | b1, 8) }
+        if chip == 1 { return base4(((b0 << 16) | (b1 << 8) | b2) >> 4 & 0xFFFFF, 10) }
+        return String(format: "%06X", (b0 << 16) | (b1 << 8) | b2)
+    }
+
+    static func recvKey(chip: Int, _ b0: Int, _ b1: Int, _ b2: Int) -> String {
+        if chip == 0 { return base4(b2, 4) }
+        let nib = ((b0 << 16) | (b1 << 8) | b2) & 0xF
+        var t = String(nib, radix: 2)
+        while t.count < 4 { t = "0" + t }
+        return t
     }
 }
