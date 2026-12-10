@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ScanView: View {
     @ObservedObject private var ble = BLEManager.shared
+    @AppStorage("pref.showLog") private var showLog = false
 
     @AppStorage("scanChip") private var chip = 0
     @AppStorage("fm1") private var m1 = 0
@@ -421,8 +422,10 @@ struct ScanView: View {
                             .font(.system(size: 10, design: .monospaced)).foregroundColor(MP.gray)
                     }
 
-                    MPCard {
-                        LogListView().frame(height: 260)
+                    if showLog {
+                        MPCard {
+                            LogListView().frame(height: 260)
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
