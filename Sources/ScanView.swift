@@ -48,6 +48,24 @@ struct ScanView: View {
         .cornerRadius(10)
     }
 
+    private func keyTile(_ name: String, _ value: Binding<Int>) -> some View {
+        Button {
+            value.wrappedValue = (value.wrappedValue + 1) % 3
+        } label: {
+            HStack {
+                Text(name).font(.caption).foregroundColor(.secondary)
+                Spacer()
+                Text(value.wrappedValue == 2 ? "F" : "\(value.wrappedValue)")
+                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
+            }
+            .padding(.vertical, 9)
+            .padding(.horizontal, 10)
+            .background(Color(.tertiarySystemGroupedBackground))
+            .cornerRadius(9)
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         NavigationView {
             ScrollView {
