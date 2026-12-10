@@ -14,7 +14,7 @@ struct SniffView: View {
 
     @State private var receiving = false
 
-    private var pickBg: Color { Color(red: 0.925, green: 0.949, blue: 0.992) }
+    private var pickBg: Color { MP.fieldBg }
 
     private func moduleBox(_ title: String, _ value: Binding<Int>, index: Int) -> some View {
         let list = CmdTable.moduleFreqs[index]
@@ -30,10 +30,10 @@ struct SniffView: View {
                     Spacer(minLength: 0)
                     Text(label)
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(Color(red: 0.13, green: 0.31, blue: 0.55))
+                        .foregroundColor(MP.navy)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Color(red: 0.13, green: 0.31, blue: 0.55))
+                        .foregroundColor(MP.navy)
                 }
             }
             .padding(.horizontal, 10)
@@ -111,7 +111,7 @@ struct SniffView: View {
                             } label: {
                                 Text("开始接收")
                                     .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(Color(red: 0.35, green: 0.45, blue: 0.58))
+                                    .foregroundColor(MP.blue)
                                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                                     .background(pickBg).cornerRadius(9)
                             }
@@ -121,9 +121,9 @@ struct SniffView: View {
                             } label: {
                                 Text("停止接收")
                                     .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(Color(red: 0.85, green: 0.24, blue: 0.30))
+                                    .foregroundColor(MP.red)
                                     .frame(maxWidth: .infinity).padding(.vertical, 12)
-                                    .background(Color(red: 1.0, green: 0.93, blue: 0.94)).cornerRadius(9)
+                                    .background(MP.red.opacity(0.12)).cornerRadius(9)
                             }
                         }
                         .buttonStyle(.plain)
@@ -148,7 +148,7 @@ struct SniffView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12).padding(.vertical, 11)
                             }
-                            .background(Color(.secondarySystemGroupedBackground))
+                            .background(MP.card)
                             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(.separator), lineWidth: 0.5))
                             Button {
                                 _ = store.add(SavedCode(group: s.group, freq: s.freqLabel, proto: s.chipLabel,
@@ -157,7 +157,7 @@ struct SniffView: View {
                             } label: {
                                 Text("保存当前信号到手机")
                                     .font(.system(size: 15, weight: .medium))
-                                    .foregroundColor(Color(red: 0.13, green: 0.36, blue: 0.65))
+                                    .foregroundColor(MP.blue)
                                     .frame(maxWidth: .infinity).padding(.vertical, 11)
                                     .background(pickBg).cornerRadius(9)
                             }
@@ -201,7 +201,7 @@ struct SniffView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(MP.bg)
             .onChange(of: ble.deviceState) { s in
                 if s.contains("接收") && !s.contains("停止") { receiving = true }
                 if s.contains("停止") || s.contains("待机") { receiving = false }
