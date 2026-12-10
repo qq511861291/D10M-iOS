@@ -4,21 +4,20 @@ struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
 
-    @AppStorage("fm1") private var m1 = 0
-    @AppStorage("fm2") private var m2 = 5
-    @AppStorage("fm3") private var m3 = 0
-    @AppStorage("fm4") private var m4 = 0
+    @AppStorage("fm1") private var m1 = 3
+    @AppStorage("fm2") private var m2 = 1
+    @AppStorage("fm3") private var m3 = 3
+    @AppStorage("fm4") private var m4 = 1
     @AppStorage("autoSave") private var autoSave = true
 
     @State private var receiving = false
 
-    private func freqMenu(_ title: String, _ value: Binding<Int>) -> some View {
+    private func freqMenu(_ title: String, _ value: Binding<Int>, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundColor(.secondary)
             Picker("", selection: value) {
-                Text("关闭").tag(0)
-                ForEach(1...CmdTable.freqs.count, id: \.self) { i in
-                    Text("\(CmdTable.freqs[i - 1])M").tag(i)
+                ForEach(CmdTable.moduleFreqs[index], id: \.code) { f in
+                    Text(f.label).tag(f.code)
                 }
             }
             .labelsHidden()
@@ -50,14 +49,14 @@ struct SniffView: View {
                         }
                         VStack(spacing: 6) {
                             HStack(spacing: 6) {
-                                freqMenu("模块 1", $m1)
-                                freqMenu("模块 2", $m2)
+                                freqMenu("模块 1", $m1, index: 0)
+                                freqMenu("模块 2", $m2, index: 1)
                             }
                             HStack(spacing: 6) {
-                                freqMenu("模块 3", $m3)
-                                freqMenu("模块 4", $m4)
+                                freqMenu("模块 3", $m3, index: 2)
+                                freqMenu("模块 4", $m4, index: 3)
                             }
-                            Text("每路可单独设频率，「关闭」即该路不接收")
+                            Text("每路频率按硬件表可选，「无」= 该路不接收")
                                 .font(.caption2).foregroundColor(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
