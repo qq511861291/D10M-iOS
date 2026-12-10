@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("chipSwap") private var chipSwap = false
+    @AppStorage("chipSwap") private var chipSwap = true
     @State private var rawHex = ""
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
