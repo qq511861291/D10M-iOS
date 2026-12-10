@@ -339,7 +339,12 @@ struct DetailSheet: View {
                             }
                         }
                         MPButton(title: "发射该码", style: .primary, small: true) {
-                            let hex = pendingHex.isEmpty ? (item.recordHex ?? "") : pendingHex
+                            var hex = pendingHex.isEmpty ? (item.recordHex ?? "") : pendingHex
+                            if hex.count < 22,
+                               let b = CmdTable.record11(freq: item.freq, chipCode: chipCode,
+                                                         period: item.period, codeStr: item.codeStr, keys: keys) {
+                                hex = b.map { String(format: "%02X", $0) }.joined()
+                            }
                             ble.transmit(recordHex: hex)
                             for i in 1..<3 {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.4) {
@@ -353,6 +358,12 @@ struct DetailSheet: View {
                         MPButton(title: "改用扫描帧发射", style: .soft, small: true) {
                             if let b = hexBytes(pendingHex.isEmpty ? item.recordHex : pendingHex) {
                                 ble.transmitAsScan(b)
+                            } else if let b = CmdTable.record11(freq: item.freq, chipCode: chipCode,
+                                                               period: item.period, codeStr: item.codeStr,
+                                                               keys: keys) {
+                                ble.transmitAsScan(b)
+                            } else {
+                                ble.append(.sys, "这条数据缺参数，拼不出记录")
                             }
                         }
                         MPButton(title: "复制待发帧", style: .soft, small: true) {
