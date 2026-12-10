@@ -162,7 +162,7 @@ struct ScanView: View {
                             TextField("", value: Binding(get: { count },
                                                          set: {
                                                             following = false
-                                                            count = min(chipDef.maxCount, max(0, $0))
+                                                            count = min(chipDef.maxCount, max(1, $0))
                                                          }),
                                       format: .number)
                                 .keyboardType(.numberPad)
@@ -179,12 +179,12 @@ struct ScanView: View {
                             Text("/ \(chipDef.maxCount)").font(.system(size: 15)).foregroundColor(MP.gray)
                         }
                         Slider(value: Binding(get: { Double(min(count, chipDef.maxCount)) },
-                                              set: { count = Int($0) }),
-                               in: 0...Double(min(chipDef.maxCount, 10000)), step: 1).accentColor(MP.blue)
+                                              set: { count = max(1, Int($0)) }),
+                               in: 1...Double(min(chipDef.maxCount, 10000)), step: 1).accentColor(MP.blue)
                         HStack(spacing: 8) {
                             ForEach([-10, -1, 1, 10], id: \.self) { d in
                                 Button {
-                                    count = min(chipDef.maxCount, max(0, count + d))
+                                    count = min(chipDef.maxCount, max(1, count + d))
                                 } label: {
                                     Text(d > 0 ? "+\(d)" : "\(d)")
                                         .font(.system(size: 16, weight: .medium))
@@ -281,6 +281,8 @@ struct ScanView: View {
                             Spacer()
                             MPPill(text: "实时预览", color: MP.blue)
                         }
+                        Text("芯片字节 \(String(format: "%02X", CmdTable.chipByte(chip)))  ·  \(chipDef.label)")
+                            .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.blue)
                         Text("A3 \(frame("A3"))")
                             .font(.system(size: 11, design: .monospaced)).foregroundColor(MP.gray)
                         Text("A2 \(frame("A2"))")
