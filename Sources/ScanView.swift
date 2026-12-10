@@ -53,7 +53,7 @@ struct ScanView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
-            .background(active ? MP.fieldBg.opacity(0.7) : Color.white)
+            .background(active ? MP.fieldBg.opacity(0.7) : MP.card)
             .cornerRadius(8)
             .overlay(RoundedRectangle(cornerRadius: 8)
                 .stroke(active ? MP.blue : MP.fieldBorder, lineWidth: active ? 1.4 : 0.8))
