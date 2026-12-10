@@ -263,6 +263,58 @@ enum CmdTable {
     }
 
     /// 2262 = 16bit 码值 + 1；1527 = 20bit，低 4 位是按键；其它 = 24bit 原码
+    /// 记录里的频率顺序（与设备 11 字节记录第 0 字节对应）
+    static let recordFreqs = ["303M","310M","315M","330M","350M","370M","390M","418M","430M","433M"]
+
+    /// 由界面参数拼一条 11 字节设备记录（手机数据没有 recordHex 时用它补）
+    static func record11(freq: String, chipCode: Int, period: Int, codeStr: String, keys: [Int]) -> [UInt8]? {
+        let freqIdx = recordFreqs.firstIndex(of: freq + "M") ?? recordFreqs.firstIndex(of: freq) ?? 9
+        var b: [UInt8] = [UInt8(freqIdx & 0xFF), UInt8(max(10, min(255, period))), UInt8(chipCode & 0xFF), 0, 0, 0]
+        let kb = encodeKey(chip: chipCode, keys: keys)
+        if chipCode == 0 {
+            let code = codeStr.uppercased()
+            guard code.count >= 8 else { return nil }
+            var v = 0
+            for ch in code.prefix(8) {
+                let d: Int
+                switch ch {
+                case "1": d = 2
+                case "F": d = 1
+                default: d = 0
+                }
+                v = v * 3 + d
+            }
+            b[3] = UInt8((v >> 8) & 0xFF)
+            b[4] = UInt8(v & 0xFF)
+            b[5] = UInt8(kb)
+        } else if chipCode == 1 {
+            let code = codeStr.uppercased()
+            guard code.count >= 10 else { return nil }
+            var v = 0
+            for ch in code.prefix(10) {
+                let d: Int
+                switch ch {
+                case "1": d = 3
+                case "F": d = 1
+                case "H": d = 2
+                default: d = 0
+                }
+                v = v * 4 + d
+            }
+            let raw = ((v & 0xFFFFF) << 4) | (kb & 0xF)
+            b[3] = UInt8((raw >> 16) & 0xFF)
+            b[4] = UInt8((raw >> 8) & 0xFF)
+            b[5] = UInt8(raw & 0xFF)
+        } else {
+            guard let hex = Int(codeStr.replacingOccurrences(of: " ", with: ""), radix: 16) else { return nil }
+            b[3] = UInt8((hex >> 16) & 0xFF)
+            b[4] = UInt8((hex >> 8) & 0xFF)
+            b[5] = UInt8(hex & 0xFF)
+        }
+        b += [0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+        return b
+    }
+
     static func recvCount(chip: Int, _ b0: Int, _ b1: Int, _ b2: Int) -> Int {
         if chip == 0 { return ((b0 << 8) | b1) + 1 }
         if chip == 1 { return (((b0 << 16) | (b1 << 8) | b2) >> 4) + 1 }
