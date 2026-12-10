@@ -51,6 +51,20 @@ struct DeviceHomeView: View {
 
     private var recvModules: [Int] { [fm1, fm2, fm3, fm4] }
 
+    /// 设备列表排序：D10M / MD10 这类本机设备排最前，其余按信号强弱
+    private var sortedDevices: [FoundDevice] {
+        ble.devices.sorted { a, b in
+            let ka = isTarget(a.name), kb = isTarget(b.name)
+            if ka != kb { return ka }
+            return a.rssi > b.rssi
+        }
+    }
+
+    private func isTarget(_ name: String) -> Bool {
+        let n = name.uppercased().replacingOccurrences(of: " ", with: "")
+        return n.contains("D10M") || n.contains("MD10") || n.contains("D10")
+    }
+
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
@@ -69,6 +83,7 @@ struct DeviceHomeView: View {
                 }
             }
             .sheet(isPresented: $showLibrary) { LibraryView() }
+            .onAppear { CmdTable.sanitizeStoredModules() }
         }
         .navigationViewStyle(.stack)
     }
@@ -85,7 +100,7 @@ struct DeviceHomeView: View {
 
             ScrollView {
                 VStack(spacing: 8) {
-                    ForEach(ble.devices) { d in
+                    ForEach(sortedDevices) { d in
                         Button { ble.connect(d) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
