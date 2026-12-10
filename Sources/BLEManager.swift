@@ -188,7 +188,7 @@ final class BLEManager: NSObject, ObservableObject {
         }
         // 特征同时支持 write 与 writeNR 时优先用带回执的 write：
         // 连发多条指令时只有带回执才能保证上一帧已被设备接收
-        let useAck = ch.properties.contains(.write)
+        let useAck = !ch.properties.contains(.withoutResponse) && ch.properties.contains(.write)
         let type: CBCharacteristicWriteType = useAck ? .withResponse : .withoutResponse
         let mtu = p.maximumWriteValueLength(for: type)
         let chunkSize = max(20, min(mtu, 182))
@@ -480,8 +480,16 @@ final class BLEManager: NSObject, ObservableObject {
     }
 
     func transmit(recordHex: String) {
-        append(.sys, "发射已选记录 DD0CA4\(recordHex)")
-        sendHex("DD0CA4" + recordHex)
+        let h = recordHex.uppercased()
+        guard h.count >= 22 else {
+            append(.sys, "没有 11 字节记录，无法发射（先用「改用扫描帧发射」）")
+            return
+        }
+        append(.sys, "发射已选记录 DD0CA4\(h)")
+        sendHex("DD0CA4" + String(h.prefix(22)))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            self?.sendHex("DD0CA4" + String(h.prefix(22)))
+        }
     }
 
     /// 用扫描发射帧（0CA2）重发一条记录：按记录的频率自动选模块
