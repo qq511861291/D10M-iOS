@@ -58,6 +58,12 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var lastCodeAddr: String = ""
     @Published var lastSignal: Signal?
     @Published var deviceRecords: [DeviceRecord] = []
+    @Published var deviceRecordCount = 0
+    @Published var syncing = false
+    private var pendingCount = false
+    private var listBuf: [UInt8] = []
+    private var listExpected = 0
+    private var listTimer: Timer?
     @Published var rxFrameCount = 0
 
     struct DeviceRecord: Identifiable, Equatable {
@@ -214,6 +220,123 @@ final class BLEManager: NSObject, ObservableObject {
 
     var logText: String { logs.map { $0.line }.joined(separator: "\n") }
 
+    // MARK: - 通知分流（同步设备记录时按字节累加，平时按帧解析）
+    private func handleIncoming(_ data: Data) {
+        let bytes = Array(data)
+
+        // 1) 正在等记录总数：设备回一个字节 = 条数
+        if pendingCount {
+            if bytes.count == 1 && bytes[0] != 0xDE {
+                pendingCount = false
+                let n = Int(bytes[0])
+                DispatchQueue.main.async {
+                    self.deviceRecordCount = n
+                    self.append(.sys, "设备存储总数 \(n) 条")
+                }
+                startListSync(expected: n)
+                return
+            }
+            if bytes.count == 2 && bytes[0] == 100 && bytes[1] <= 100 {
+                DispatchQueue.main.async { self.battery = Int(bytes[1]) }
+                return
+            }
+        }
+
+        // 2) 正在读记录列表：把裸字节累加（设备直接吐 11×N 字节，不带 DD 头）
+        if syncing {
+            let isBattery16 = bytes.count == 16 && bytes[0] <= 100 && bytes[1] <= 100
+            let isBattery2 = bytes.count == 2 && bytes[0] == 100 && bytes[1] <= 100
+            let isHeartbeat = bytes.count == 1
+            if isBattery16 { handleHandshake(data); return }
+            if isBattery2 {
+                DispatchQueue.main.async { self.battery = Int(bytes[1]) }
+                return
+            }
+            if isHeartbeat {
+                if bytes[0] == 0xDE { handleHandshake(data) }
+                return
+            }
+            listBuf.append(contentsOf: bytes)
+            listTimer?.invalidate()
+            if listBuf.count >= listExpected && listExpected > 0 {
+                finalizeList()
+            } else {
+                listTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
+                    self?.finalizeList()
+                }
+            }
+            return
+        }
+
+        // 3) 平时：单字节状态 / DD 帧 / 握手帧
+        if bytes.count == 1 && !(data[0] == 0xDD) {
+            if [0x02, 0xA1, 0xA0, 0x66].contains(bytes[0]) {
+                handleCodeFrame(data)
+            } else {
+                handleHandshake(data)
+            }
+            return
+        }
+        if bytes[0] == 0xDD {
+            handleCodeFrame(data)
+            return
+        }
+        handleHandshake(data)
+    }
+
+    private func startListSync(expected: Int) {
+        listExpected = expected * 11
+        listBuf.removeAll()
+        DispatchQueue.main.async { self.syncing = true }
+        if expected == 0 {
+            DispatchQueue.main.async { self.deviceRecords.removeAll() }
+            endListSync()
+            return
+        }
+        sendHex("DD0109")
+        append(.sys, "读取设备记录 DD0109，预期 \(expected) 条")
+        listTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: false) { [weak self] _ in
+            self?.finalizeList()
+        }
+    }
+
+    private func finalizeList() {
+        listTimer?.invalidate()
+        listTimer = nil
+        let buf = listBuf
+        listBuf.removeAll()
+        let count = buf.count / 11
+        var out: [DeviceRecord] = []
+        if count > 0 {
+            for i in 0..<count {
+                let chunk = Array(buf[(11 * i)..<(11 * i + 11)])
+                if let rec = CmdTable.decodeRecord(chunk) {
+                    var dr = DeviceRecord()
+                    dr.index = i + 1
+                    dr.chipCode = rec.chipCode
+                    dr.chipLabel = rec.chipLabel
+                    dr.freq = rec.freq
+                    dr.period = rec.period
+                    dr.bytes = chunk
+                    dr.codeStr = rec.code
+                    dr.keyStr = rec.keys.map { "\($0)" }.joined()
+                    dr.count = CmdTable.recvCount(chip: rec.chipCode, Int(chunk[3]), Int(chunk[4]), Int(chunk[5]))
+                    out.append(dr)
+                }
+            }
+        }
+        DispatchQueue.main.async {
+            self.deviceRecords = out
+            self.deviceRecordCount = out.count
+            self.append(.sys, "同步完成：\(out.count) 条记录")
+        }
+        endListSync()
+    }
+
+    private func endListSync() {
+        DispatchQueue.main.async { self.syncing = false }
+    }
+
     // MARK: - 学习码帧 / 状态帧（ReceiveActivity 的分支）
     private func handleCodeFrame(_ data: Data) {
         guard data.count >= 1 else { return }
@@ -324,8 +447,10 @@ final class BLEManager: NSObject, ObservableObject {
 
     func syncDeviceRecords() {
         deviceRecords.removeAll()
-        sendHex("DD0109")
-        append(.sys, "读取设备全部记录 DD0109")
+        deviceRecordCount = 0
+        pendingCount = true
+        sendHex("DD010C")
+        append(.sys, "查询设备记录总数 DD010C")
     }
 
     func deleteDeviceRecord(at index: Int) {
@@ -487,11 +612,7 @@ extension BLEManager: CBPeripheralDelegate {
             return
         }
         append(.rx, data.hexString)
-        if data[0] == 0xDD || (data.count == 1 && [0x02, 0xA1, 0xA0, 0x66].contains(data[0])) {
-            handleCodeFrame(data)
-            return
-        }
-        handleHandshake(data)
+        handleIncoming(data)
     }
 
     func peripheral(_ peripheral: CBPeripheral,
