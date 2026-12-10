@@ -16,6 +16,9 @@ struct ScanView: View {
     @AppStorage("scanK3") private var k3 = 1
     @AppStorage("scanK4") private var k4 = 0
 
+    /// 是否跟随设备扫到的位置（手动输入计数后立即停止跟随）
+    @State private var following = false
+
     private var modules: [Int] { [m1, m2, m3, m4] }
     private var keys: [Int] { [k1, k2, k3, k4] }
     private var chipDef: ChipDef { CmdTable.chip(chip) }
@@ -128,7 +131,10 @@ struct ScanView: View {
                         HStack(spacing: 8) {
                             Text("计数").font(.system(size: 15)).foregroundColor(MP.gray)
                             TextField("", value: Binding(get: { count },
-                                                         set: { count = min(chipDef.maxCount, max(0, $0)) }),
+                                                         set: {
+                                                            following = false
+                                                            count = min(chipDef.maxCount, max(0, $0))
+                                                         }),
                                       format: .number)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.center)
@@ -195,12 +201,17 @@ struct ScanView: View {
                         HStack(spacing: 8) {
                             MPButton(title: "开始扫描（\(forward ? "正扫" : "反扫")）", style: .primary) {
                                 ble.sendHex(frame("A3"))
+                                following = true
                                 ble.append(.sys, "开始扫描 计数 \(count) → \(liveAddr)")
                             }
-                            MPButton(title: "停止扫描") { ble.sendHex("DD0105") }
+                            MPButton(title: "停止扫描") {
+                                following = false
+                                ble.sendHex("DD0105")
+                            }
                         }
                         HStack(spacing: 8) {
                             MPButton(title: "发射该码（连发3）") {
+                                following = false
                                 let f8 = frame("08")   // 先把当前位置写进设备，再发
                                 let f = frame("A2")
                                 ble.append(.sys, "发射 计数 \(count) → \(liveAddr)")
@@ -240,7 +251,7 @@ struct ScanView: View {
             .navigationTitle("扫描与发射")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: ble.scanCounter) { v in
-                if v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
+                if following && v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
             }
             .onChange(of: chip) { _ in
                 count = min(chipDef.maxCount, max(0, count))
