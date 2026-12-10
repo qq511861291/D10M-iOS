@@ -24,8 +24,13 @@ struct ContentView: View {
 struct DeviceHomeView: View {
     @ObservedObject private var ble = BLEManager.shared
     @State private var manualHex = ""
-    @State private var modules = UserDefaults.standard.array(forKey: "recvModules") as? [Int] ?? [1, 1, 1, 1]
+    @AppStorage("fm1") private var fm1 = 0
+    @AppStorage("fm2") private var fm2 = 5
+    @AppStorage("fm3") private var fm3 = 0
+    @AppStorage("fm4") private var fm4 = 0
     @State private var showLibrary = false
+
+    private var recvModules: [Int] { [fm1, fm2, fm3, fm4] }
 
     var body: some View {
         NavigationView {
@@ -120,31 +125,19 @@ struct DeviceHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
-                        Text("接收模块").font(.caption).foregroundColor(.secondary)
-                        ForEach(0..<4, id: \.self) { i in
-                            Button {
-                                modules[i] = modules[i] >= 6 ? 1 : modules[i] + 1
-                                UserDefaults.standard.set(modules, forKey: "recvModules")
-                            } label: {
-                                Text("\(modules[i])")
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .frame(width: 26, height: 24)
-                                    .background(Color(.secondarySystemBackground))
-                                    .cornerRadius(6)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        Text("接收四路").font(.caption).foregroundColor(.secondary)
                         Spacer()
                         Button("开始接收") {
-                            ble.sendHex(CmdTable.startReceive(m1: modules[0], m2: modules[1],
-                                                              m3: modules[2], m4: modules[3]))
+                            ble.sendHex(CmdTable.startReceive(recvModules))
                         }
                         .font(.caption)
                         .buttonStyle(.borderedProminent)
+                        Button("停止") { ble.sendHex("DD0102") }
+                            .font(.caption)
+                            .buttonStyle(.bordered)
                     }
 
-                    Text(CmdTable.startReceive(m1: modules[0], m2: modules[1],
-                                               m3: modules[2], m4: modules[3]))
+                    Text(CmdTable.startReceive(recvModules))
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(.secondary)
 
