@@ -80,7 +80,7 @@ struct SniffView: View {
                         HStack(spacing: 6) {
                             Text("接收频率").font(.system(size: 19, weight: .bold))
                             Spacer()
-                            if ble.battery > 0 { pill("电量 \(ble.battery)%", Color.green) }
+                            if let b = ble.battery, b > 0 { pill("电量 \(b)%", Color.green) }
                             pill(ble.isConnected ? "在线" : "未连接", ble.isConnected ? Color.green : Color.secondary)
                         }
                         VStack(spacing: 8) {
