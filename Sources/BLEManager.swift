@@ -56,7 +56,6 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var scanAddr: String = ""
     @Published var lastRecord: String = ""
     @Published var lastCodeAddr: String = ""
-    private var streamBuf: [UInt8] = []
 
     /// 计数 → 8 位三态地址码（0/1/F），6561 = 3^8
     static func tritString(_ n: Int) -> String {
@@ -185,65 +184,6 @@ final class BLEManager: NSObject, ObservableObject {
     func clearLogs() { logs.removeAll() }
 
     var logText: String { logs.map { $0.line }.joined(separator: "\n") }
-
-    // MARK: - 字节流拆帧（设备会把多帧合并进一次通知，按帧长逐段切开）
-    private func parseStream(_ bytes: [UInt8]) {
-        streamBuf.append(contentsOf: bytes)
-        var guardCount = 0
-        while !streamBuf.isEmpty && guardCount < 400 {
-            guardCount += 1
-            let b0 = streamBuf[0]
-            if b0 == 0xDD {
-                // 扫描进度 DD 00 00 XX
-                if streamBuf.count >= 4 && streamBuf[1] == 0x00 && streamBuf[2] == 0x00 {
-                    let n = Int(streamBuf[3])
-                    DispatchQueue.main.async { self.scanCounter = n }
-                    append(.sys, "扫描计数 \(n)")
-                    streamBuf.removeFirst(4)
-                    continue
-                }
-                // 自身扫描/发射帧回显 DD 0C A3/A2/06/08 …
-                if streamBuf.count >= 14 && streamBuf[1] == 0x0C &&
-                    [0xA3, 0xA2, 0x06, 0x08].contains(streamBuf[2]) {
-                    streamBuf.removeFirst(14)
-                    continue
-                }
-                // 设备记录 DD + 11 字节
-                if streamBuf.count >= 12 && streamBuf[1] <= 9 && streamBuf[3] <= 5 && streamBuf[2] > 0 {
-                    let raw = Array(streamBuf[1..<12])
-                    if let rec = CmdTable.decodeRecord(raw) {
-                        DispatchQueue.main.async {
-                            self.lastRecord = "\(rec.freq)M · \(rec.chipLabel) · \(rec.period)us · \(rec.code) · K\(rec.keyText)"
-                        }
-                        _ = CodeStore.shared.add(SavedCode(group: 0, freq: rec.freq, proto: rec.chipLabel,
-                                                           width: rec.period, code: rec.code,
-                                                           recordHex: rec.hex, keys: rec.keyText))
-                        append(.sys, "设备记录：\(rec.freq)M / \(rec.chipLabel) / \(rec.code)")
-                        streamBuf.removeFirst(12)
-                        continue
-                    }
-                }
-                // 学习码 DD 组号 … 共 8 字节
-                if streamBuf.count >= 8 {
-                    handleCodeFrame(Data(streamBuf[0..<8]))
-                    streamBuf.removeFirst(8)
-                    continue
-                }
-                break
-            }
-            // 0x64 电量/设备号帧
-            if b0 == 0x64 && streamBuf.count >= 15 {
-                handleHandshake(Data(streamBuf[0..<15]))
-                streamBuf.removeFirst(15)
-                continue
-            }
-            // 单字节状态 / DE 心跳
-            handleCodeFrame(Data([b0]))
-            if b0 != 0xDE && b0 != 0xC3 { handleHandshake(Data([b0])) }
-            streamBuf.removeFirst(1)
-        }
-        if streamBuf.count > 512 { streamBuf.removeAll() }
-    }
 
     // MARK: - 学习码帧 / 状态帧（ReceiveActivity 的分支）
     private func handleCodeFrame(_ data: Data) {
@@ -462,7 +402,11 @@ extension BLEManager: CBPeripheralDelegate {
             return
         }
         append(.rx, data.hexString)
-        parseStream(Array(data))
+        if data[0] == 0xDD || (data.count == 1 && [0x02, 0xA1, 0xA0, 0x66].contains(data[0])) {
+            handleCodeFrame(data)
+            return
+        }
+        handleHandshake(data)
     }
 
     func peripheral(_ peripheral: CBPeripheral,
