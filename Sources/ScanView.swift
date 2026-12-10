@@ -35,6 +35,7 @@ struct ScanView: View {
             Text(title).font(.subheadline).foregroundColor(.secondary)
             Spacer()
             Picker("", selection: value) {
+                Text("关闭").tag(0)
                 ForEach(1...CmdTable.moduleFreqs.count, id: \.self) { i in
                     Text("\(CmdTable.moduleFreqs[i - 1])M").tag(i)
                 }
@@ -82,12 +83,12 @@ struct ScanView: View {
                             Text("芯片").font(.subheadline).foregroundColor(.secondary)
                             Spacer()
                             Picker("", selection: $chip) {
-                                Text("2262").tag(0)
-                                Text("1527").tag(1)
+                                ForEach(0..<CmdTable.chips.count, id: \.self) { i in
+                                    Text(CmdTable.chips[i]).tag(i)
+                                }
                             }
                             .labelsHidden()
-                            .pickerStyle(.segmented)
-                            .frame(width: 130)
+                            .pickerStyle(.menu)
                         }
                         Toggle("正扫", isOn: $forward)
                             .font(.subheadline)
