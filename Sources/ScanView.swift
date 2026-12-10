@@ -21,6 +21,14 @@ struct ScanView: View {
     private var keyText: String { CmdTable.keyText(keys) }
     private var chipDef: ChipDef { CmdTable.chip(chip) }
 
+    /// 大字显示设备回报的实时地址码；还没扫过时退回本机计数
+    private var liveAddr: String {
+        if ble.scanCounter >= 0 {
+            return CmdTable.addressCode(chip: chip, count: ble.scanCounter)
+        }
+        return CmdTable.addressCode(chip: chip, count: count)
+    }
+
     private func frame(_ cmd: String) -> String {
         CmdTable.frame(cmd: cmd, modules: modules, period: period, chip: chip,
                        forward: forward, keys: keys, count: count)
@@ -166,18 +174,21 @@ struct ScanView: View {
                             Spacer()
                             Text("按键值 \(keyText)").font(.caption).foregroundColor(.secondary)
                         }
-                        Text(CmdTable.addressCode(chip: chip, count: count))
-                            .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                        Text(liveAddr)
+                            .font(.system(size: 20, weight: .semibold, design: .monospaced))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 9)
                             .padding(.horizontal, 10)
                             .background(Color(.tertiarySystemGroupedBackground))
                             .cornerRadius(9)
                         if ble.scanCounter >= 0 {
-                            Text("设备回报：计数 \(ble.scanCounter) · 地址码 \(CmdTable.addressCode(chip: chip, count: ble.scanCounter))")
+                            Text("设备实时：计数 \(ble.scanCounter) · 地址码 \(CmdTable.addressCode(chip: chip, count: ble.scanCounter))")
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundColor(.green)
                         }
+                        Text("本机计数 \(count) → 地址码 \(CmdTable.addressCode(chip: chip, count: count))")
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(.secondary)
                         HStack(spacing: 8) {
                             keyTile("K1", $k1)
                             keyTile("K2", $k2)
