@@ -51,6 +51,21 @@ final class CodeStore: ObservableObject {
         return true
     }
 
+
+    /// 去重：同 频率+芯片+码值+键值 只留最新一条
+    func dedupe() {
+        var seen = Set<String>()
+        var out: [SavedCode] = []
+        for c in items {
+            let k = "\(c.freq)|\(c.proto)|\(c.code)|\(c.keys ?? "")"
+            if seen.contains(k) { continue }
+            seen.insert(k)
+            out.append(c)
+        }
+        items = out
+        save()
+    }
+
     func remove(_ c: SavedCode) {
         items.removeAll { $0.id == c.id }
         save()
