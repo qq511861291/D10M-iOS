@@ -24,10 +24,10 @@ struct ContentView: View {
 struct DeviceHomeView: View {
     @ObservedObject private var ble = BLEManager.shared
     @State private var manualHex = ""
-    @AppStorage("fm1") private var fm1 = 0
-    @AppStorage("fm2") private var fm2 = 5
-    @AppStorage("fm3") private var fm3 = 0
-    @AppStorage("fm4") private var fm4 = 0
+    @AppStorage("fm1") private var fm1 = 3
+    @AppStorage("fm2") private var fm2 = 1
+    @AppStorage("fm3") private var fm3 = 3
+    @AppStorage("fm4") private var fm4 = 1
     @State private var showLibrary = false
 
     private var recvModules: [Int] { [fm1, fm2, fm3, fm4] }
