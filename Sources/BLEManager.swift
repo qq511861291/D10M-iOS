@@ -188,7 +188,7 @@ final class BLEManager: NSObject, ObservableObject {
         }
         // 特征同时支持 write 与 writeNR 时优先用带回执的 write：
         // 连发多条指令时只有带回执才能保证上一帧已被设备接收
-        let useAck = !ch.properties.contains(.withoutResponse) && ch.properties.contains(.write)
+        let useAck = !ch.properties.contains(.writeWithoutResponse) && ch.properties.contains(.write)
         let type: CBCharacteristicWriteType = useAck ? .withResponse : .withoutResponse
         let mtu = p.maximumWriteValueLength(for: type)
         let chunkSize = max(20, min(mtu, 182))
