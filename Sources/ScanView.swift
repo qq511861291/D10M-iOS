@@ -15,7 +15,6 @@ struct ScanView: View {
     @AppStorage("scanK2") private var k2 = 0
     @AppStorage("scanK3") private var k3 = 0
     @AppStorage("scanK4") private var k4 = 1
-    @State private var enteredScanMode = false
 
     private var modules: [Int] { [m1, m2, m3, m4] }
     private var keys: [Int] { [k1, k2, k3, k4] }
@@ -209,6 +208,9 @@ struct ScanView: View {
                                 ble.sendHex(frame("A2"))
                             }
                         }
+                        TileButton(title: "进入扫描模式 (0107)", subtitle: "参考版进页面时自动发这条，设备不接受发射时先点它") {
+                            ble.sendHex("DD0107")
+                        }
                         HStack(spacing: 8) {
                             TileButton(title: "保存该组", subtitle: nil) { ble.sendHex(frame("06")) }
                             TileButton(title: "保存进度", subtitle: nil) { ble.sendHex(frame("08")) }
@@ -240,13 +242,6 @@ struct ScanView: View {
                 .padding(.vertical, 10)
             }
             .background(Color(.systemGroupedBackground))
-            .onAppear {
-                if !enteredScanMode {
-                    enteredScanMode = true
-                    ble.append(.sys, "进入扫描模式 DD0107")
-                    ble.sendHex("DD0107")
-                }
-            }
             .navigationTitle("扫描与发射")
             .navigationBarTitleDisplayMode(.inline)
         }
