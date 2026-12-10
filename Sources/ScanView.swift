@@ -277,7 +277,7 @@ struct ScanView: View {
                                 following = false
                                 let f8 = frame("08")   // 先把当前位置写进设备，再发
                                 let f = frame("A2")
-                                ble.append(.sys, "发射 计数 \(count) → \(liveAddr)")
+                                ble.append(.sys, "发射 \(chipDef.label)（芯片字节 \(String(format: "%02X", CmdTable.chipByte(chip)))）计数 \(count) → \(liveAddr)")
                                 ble.append(.sys, "先存位置 \(f8)")
                                 ble.append(.sys, "再发射 \(f)，连发 3 次")
                                 ble.sendHex(f8)
@@ -327,6 +327,30 @@ struct ScanView: View {
                             let same = ble.devChip == chip && ble.devKey == frameKeyByte && ble.devCount == count
                             Text(same ? "与本地设置一致" : difffText)
                                 .font(.system(size: 12)).foregroundColor(same ? MP.green : MP.red)
+                        }
+                    }
+
+                    MPCard {
+                        HStack {
+                            Text("最近收到").font(.system(size: 15, weight: .semibold)).foregroundColor(MP.title)
+                            Spacer()
+                            MPPill(text: "与本页对照", color: MP.blue)
+                        }
+                        if let sig = ble.lastSignal {
+                            Text("\(sig.chipLabel) · \(sig.freqLabel) · \(sig.period)μs · 键值 \(sig.keyStr)")
+                                .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
+                            Text(sig.codeStr)
+                                .font(.system(size: 19, weight: .bold, design: .monospaced))
+                                .foregroundColor(MP.navy)
+                            if sig.codeStr == liveAddr && sig.chipLabel == chipDef.label {
+                                Text("与本地地址码一致").font(.system(size: 12)).foregroundColor(MP.green)
+                            } else {
+                                Text("本地地址码 \(liveAddr)（\(chipDef.label)）")
+                                    .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.red)
+                            }
+                        } else {
+                            Text("还没有收到码。去「嗅探信号」接收一次，或发射后让设备回读。")
+                                .font(.system(size: 12)).foregroundColor(MP.gray)
                         }
                     }
 
