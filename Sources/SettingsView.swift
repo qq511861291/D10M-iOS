@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage("chipSwap") private var chipSwap = true
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
 
@@ -51,6 +52,9 @@ struct SettingsView: View {
 
                     MPSectionLabel(text: "协议配置")
                     MPCard {
+                        Toggle("2262 / 1527 芯片编号互换", isOn: $chipSwap)
+                            .font(.system(size: 15))
+                        Divider().background(MP.line)
                         MPRow(label: "已配置指令", value: "\(CmdTable.common.count) / 32 条", valueColor: MP.title)
                         Divider().background(MP.line)
                         MPRow(label: "BLE 通道", value: ble.isConnected ? "FFE1 已就绪" : "未连接",
