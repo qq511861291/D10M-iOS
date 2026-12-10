@@ -15,6 +15,11 @@ struct Cmd {
     let hex: String
 }
 
+struct FreqItem {
+    let code: Int
+    let label: String
+}
+
 enum CmdTable {
     static let common: [Cmd] = [
         Cmd(title: "握手 DE", hex: "DE"),
@@ -29,38 +34,34 @@ enum CmdTable {
         Cmd(title: "版本", hex: "DD020B"),
         Cmd(title: "测试 C3", hex: "C3")
     ]
-    /// 频率码（帧内模块字节 = 该值；顺序即官方下拉顺序）
-    static let freqs = ["303", "310", "315", "330", "350", "433", "370", "390", "430", "432", "418", "431", "434"]
-
-    /// 四路模块各自的「关闭」码（参考版 MODULE_FREQS 的「无」项）
-    static let offCodes = [5, 1, 3, 1]
-
-    /// 参考版每路可选频率（用于提示该路硬件支持范围）
-    static let moduleSupport = [
-        ["303", "310", "315", "330", "350"],
-        ["433"],
-        ["370", "390", "430"],
-        ["418"]
+    /// 官方 APK 的四路模块各有独立下拉表，「无」= 0（ReceiveActivity.onCreate 的四个数组）
+    static let moduleFreqs: [[FreqItem]] = [
+        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "303M"), FreqItem(code: 2, label: "310M"),
+         FreqItem(code: 3, label: "315M"), FreqItem(code: 4, label: "330M"), FreqItem(code: 5, label: "350M")],
+        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "433M")],
+        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "370M"), FreqItem(code: 2, label: "390M"),
+         FreqItem(code: 3, label: "430M"), FreqItem(code: 4, label: "432M")],
+        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "418M"), FreqItem(code: 2, label: "431M"),
+         FreqItem(code: 3, label: "434M")]
     ]
 
     static let chips: [ChipDef] = [
         ChipDef(code: 0, label: "2262", period: 90, keyByte: 0xC0, maxCount: 6561, forceModules: nil),
         ChipDef(code: 1, label: "1527", period: 90, keyByte: 0x08, maxCount: 1048576, forceModules: nil),
-        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
-        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
-        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
+        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [0, 1, 0, 0]),
+        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [0, 1, 0, 0]),
+        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [0, 1, 0, 0]),
         ChipDef(code: 5, label: "61Bit", period: 75, keyByte: 0x0C, maxCount: 16777215, forceModules: nil)
     ]
 
     static func chip(_ code: Int) -> ChipDef { chips.first { $0.code == code } ?? chips[0] }
 
     // MARK: - 模块字节
-    /// v = 0 表示关闭；v = 1...13 表示 freqs[v-1]
-    static func moduleByte(_ moduleIndex: Int, _ v: Int) -> String {
-        if v <= 0 {
-            return String(format: "%02X", offCodes[min(moduleIndex, 3)])
-        }
-        return String(format: "%02X", min(freqs.count, v) - 1)
+    /// 帧内模块字节就是该路下拉的序号（0 = 无）
+    static func moduleByte(_ moduleIndex: Int, _ code: Int) -> String {
+        let list = moduleFreqs[min(moduleIndex, 3)]
+        let valid = list.contains { $0.code == code } ? code : 0
+        return String(format: "%02X", valid)
     }
 
     static func startReceive(_ m: [Int]) -> String {
