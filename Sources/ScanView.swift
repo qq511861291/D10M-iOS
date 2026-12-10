@@ -20,6 +20,7 @@ struct ScanView: View {
 
     /// 是否跟随设备扫到的位置（手动输入计数后立即停止跟随）
     @State private var following = false
+    @State private var toastText = ""
 
     private var modules: [Int] { [m1, m2, m3, m4] }
     private var keys: [Int] { [k1, k2, k3, k4] }
@@ -52,6 +53,19 @@ struct ScanView: View {
     }
 
     /// 切芯片时套用该芯片的默认周期 / 键值 / 最大计数 / 锁定模块
+    private func pickChip(_ c: ChipDef) {
+        chip = c.code
+        count = forward ? 1 : c.maxCount
+        if !forward { toast("反扫已从终点 \(c.maxCount) 开始") }
+    }
+
+    private func toast(_ s: String) {
+        toastText = s
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+            if toastText == s { toastText = "" }
+        }
+    }
+
     private func applyChip(_ c: Int) {
         let d = CmdTable.chip(c)
         period = d.period
@@ -137,16 +151,28 @@ struct ScanView: View {
                     MPCard {
                         HStack(spacing: 8) {
                             MPSelectBox(label: "芯片", value: chipDef.label,
-                                        options: CmdTable.chips.map { c in (c.label, { chip = c.code }) })
+                                        options: CmdTable.chips.map { c in (c.label, { pickChip(c) }) })
                                 .frame(width: 150)
                             Text("\(chipDef.period)μs · 键值 \(String(format: "%02X", chipDef.keyByte))")
                                 .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
                             Spacer()
-                            Text("正扫").font(.system(size: 15)).foregroundColor(MP.title)
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text(forward ? "正扫" : "反扫")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundColor(forward ? MP.title : MP.blue)
+                                Text(forward ? "从 1 往上扫" : "从末尾往前扫")
+                                    .font(.system(size: 10)).foregroundColor(MP.gray)
+                            }
                             Toggle("", isOn: $forward)
                                 .labelsHidden()
                                 .toggleStyle(SwitchToggleStyle(tint: MP.blue))
                         }
+                        Text(forward
+                             ? "正扫：计数从 1 → \(chipDef.maxCount) 递增，地址码从全 0 开始"
+                             : "反扫：从最后一位 \(chipDef.maxCount) 往前倒着走，地址码从末尾开始")
+                            .font(.system(size: 11)).foregroundColor(MP.gray)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         Divider().background(MP.line)
                         HStack(spacing: 8) {
                             moduleBox("模块 1", $m1, index: 0)
@@ -288,6 +314,13 @@ struct ScanView: View {
                     MPCard {
                         HStack(spacing: 8) {
                             MPButton(title: "开始扫描（\(forward ? "正扫" : "反扫")）", style: .primary) {
+                                if !forward && count <= 1 {
+                                    count = chipDef.maxCount
+                                    toast("反扫已自动从终点 \(count) 开始")
+                                } else if forward && count >= chipDef.maxCount {
+                                    count = 1
+                                    toast("正扫已自动从起点 1 开始")
+                                }
                                 let fA3 = frame("A3")
                                 prepareDevice {
                                     ble.sendHex(fA3)
@@ -447,6 +480,26 @@ struct ScanView: View {
             .onChange(of: chip) { c in
                 following = false
                 applyChip(c)
+            }
+            .onChange(of: forward) { on in
+                // 与小程序 onDirectionSwitch 一致
+                if !on && count <= 1 {
+                    count = chipDef.maxCount
+                    toast("反扫已自动从终点 \(count) 开始")
+                } else if on && count >= chipDef.maxCount {
+                    count = 1
+                    toast("正扫已自动从起点 1 开始")
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if !toastText.isEmpty {
+                    Text(toastText)
+                        .font(.system(size: 13)).foregroundColor(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color.black.opacity(0.78))
+                        .cornerRadius(10)
+                        .padding(.bottom, 24)
+                }
             }
         }
         .navigationViewStyle(.stack)
