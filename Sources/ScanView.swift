@@ -15,6 +15,7 @@ struct ScanView: View {
     @AppStorage("scanK2") private var k2 = 0
     @AppStorage("scanK3") private var k3 = 0
     @AppStorage("scanK4") private var k4 = 1
+    @State private var enteredScanMode = false
 
     private var modules: [Int] { [m1, m2, m3, m4] }
     private var keys: [Int] { [k1, k2, k3, k4] }
@@ -204,7 +205,7 @@ struct ScanView: View {
                         HStack(spacing: 8) {
                             TileButton(title: "停止扫描", subtitle: nil) { ble.sendHex("DD0105") }
                             TileButton(title: "发射该码", subtitle: nil) {
-                                ble.append(.sys, "发射 计数 \(count) → 地址码 \(liveAddr)")
+                                ble.append(.sys, "发射 计数 \(count) → 地址码 \(liveAddr) / 帧 \(frame("A2"))")
                                 ble.sendHex(frame("A2"))
                             }
                         }
@@ -221,7 +222,7 @@ struct ScanView: View {
                         }
                     }
 
-                    Card(title: "下发帧") {
+                    Card(title: "下发帧（实时跟随上面参数）") {
                         Text(frame("A3"))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundColor(.secondary)
@@ -239,6 +240,13 @@ struct ScanView: View {
                 .padding(.vertical, 10)
             }
             .background(Color(.systemGroupedBackground))
+            .onAppear {
+                if !enteredScanMode {
+                    enteredScanMode = true
+                    ble.append(.sys, "进入扫描模式 DD0107")
+                    ble.sendHex("DD0107")
+                }
+            }
             .navigationTitle("扫描与发射")
             .navigationBarTitleDisplayMode(.inline)
         }
