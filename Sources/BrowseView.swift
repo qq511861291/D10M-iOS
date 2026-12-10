@@ -12,6 +12,7 @@ struct DetailItem: Identifiable {
     var rawHex: String
     var recordHex: String?
     var deviceIndex: Int?
+    var savedId: UUID? = nil
 }
 
 struct BrowseView: View {
@@ -215,7 +216,7 @@ struct BrowseView: View {
                                                     chipLabel: c.proto, freq: c.freq, period: c.width,
                                                     codeStr: c.addr ?? c.code, keyStr: c.keys ?? "----",
                                                     rawHex: c.recordHex ?? c.code,
-                                                    recordHex: c.recordHex, deviceIndex: nil)
+                                                    recordHex: c.recordHex, deviceIndex: nil, savedId: c.id)
                             } label: {
                                 MPCard {
                                     HStack {
@@ -227,9 +228,14 @@ struct BrowseView: View {
                                             .font(.system(size: 17, weight: .semibold, design: .monospaced))
                                             .foregroundColor(MP.green)
                                     }
-                                    HStack {
+                                    HStack(spacing: 6) {
                                         Text("\(c.proto) · \(c.freq)M · \(c.width)us")
                                             .font(.system(size: 12)).foregroundColor(MP.gray)
+                                        if !c.note.isEmpty {
+                                            Text("·").font(.system(size: 12)).foregroundColor(MP.gray)
+                                            Text(c.note).font(.system(size: 12, weight: .medium))
+                                                .foregroundColor(MP.blue).lineLimit(1)
+                                        }
                                         Spacer()
                                     }
                                 }
@@ -253,6 +259,8 @@ struct DetailSheet: View {
     let item: DetailItem
     @State private var keys: [Int] = [1, 1, 1, 1]
     @State private var pendingHex: String = ""
+    @State private var showRename = false
+    @State private var renameText = ""
 
     private var chipCode: Int {
         switch item.chipLabel {
@@ -294,6 +302,18 @@ struct DetailSheet: View {
                         Text(keyStr)
                             .font(.system(size: 22, weight: .bold, design: .monospaced))
                             .foregroundColor(MP.green)
+                    }
+
+                    if let sid = item.savedId {
+                        HStack(spacing: 8) {
+                            MPButton(title: "改名字", style: .soft, small: true) {
+                                renameText = item.title
+                                showRename = true
+                            }
+                            Text(item.title)
+                                .font(.system(size: 14)).foregroundColor(MP.gray)
+                                .lineLimit(1)
+                        }
                     }
 
                     HStack(spacing: 8) {
@@ -384,6 +404,18 @@ struct DetailSheet: View {
             }
             if keys.count < 4 { keys = [1, 1, 1, 1] }
             pendingHex = item.recordHex ?? ""
+        }
+        .alert("给这条数据改名", isPresented: $showRename) {
+            TextField("名称", text: $renameText)
+            Button("取消", role: .cancel) {}
+            Button("保存") {
+                if let sid = item.savedId {
+                    store.rename(id: sid, to: renameText.isEmpty ? "手机数据" : renameText)
+                    ble.append(.sys, "已改名：\(renameText.isEmpty ? "手机数据" : renameText)")
+                }
+            }
+        } message: {
+            Text("名字会显示在列表和详情标题上")
         }
     }
 
