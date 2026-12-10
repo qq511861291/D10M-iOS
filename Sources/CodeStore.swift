@@ -76,3 +76,60 @@ final class CodeStore: ObservableObject {
         save()
     }
 }
+/// 遥控器（一组信号数据的集合）
+struct Remote: Identifiable, Codable {
+    var id = UUID()
+    var name: String = ""
+    var group: String = "未分组"
+    var codes: [String] = []
+    var createdAt = Date()
+}
+
+final class RemoteStore: ObservableObject {
+    static let shared = RemoteStore()
+    @Published var items: [Remote] = []
+    @Published var groups: [String] = []
+
+    private let key = "d10m.remotes"
+    private let gkey = "d10m.remotegroups"
+
+    private init() { load() }
+
+    func load() {
+        if let d = UserDefaults.standard.data(forKey: key),
+           let v = try? JSONDecoder().decode([Remote].self, from: d) { items = v }
+        groups = UserDefaults.standard.stringArray(forKey: gkey) ?? []
+    }
+
+    func save() {
+        if let d = try? JSONEncoder().encode(items) { UserDefaults.standard.set(d, forKey: key) }
+        UserDefaults.standard.set(groups, forKey: gkey)
+    }
+
+    func add(_ r: Remote) {
+        items.insert(r, at: 0)
+        save()
+    }
+
+    func remove(_ r: Remote) {
+        items.removeAll { $0.id == r.id }
+        save()
+    }
+
+    func addGroup(_ g: String) {
+        let t = g.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, !groups.contains(t) else { return }
+        groups.append(t)
+        save()
+    }
+
+    func count(in group: String?) -> Int {
+        guard let g = group else { return items.count }
+        return items.filter { $0.group == g }.count
+    }
+
+    func list(group: String?) -> [Remote] {
+        guard let g = group else { return items }
+        return items.filter { $0.group == g }
+    }
+}
