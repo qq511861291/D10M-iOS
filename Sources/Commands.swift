@@ -1,85 +1,230 @@
 import Foundation
 
-/// 从 APK 反编译提取到的指令表（二进制帧，走 FFE1）
-/// 语义已按实际调用点校正：DD0102=停止接收、DD0105=扫描停、DD05A1+参数=开始接收
+/// 协议表来源：官方 APK（指令字节）+ 参考版小程序 v3.0.1 实机协议（芯片/频率/记录结构）
+struct ChipDef {
+    let code: Int
+    let label: String
+    let period: Int       // 默认周期 us
+    let keyByte: Int      // 默认键值字节
+    let maxCount: Int     // 计数上限
+    let forceModules: [Int]?
+}
+
 struct Cmd {
     let title: String
     let hex: String
-    let note: String
 }
 
 enum CmdTable {
     static let common: [Cmd] = [
-        Cmd(title: "开始接收", hex: "DD05A100000000", note: "默认四路都取第 1 个模块"),
-        Cmd(title: "停止接收", hex: "DD0102", note: "回到待机，设备回 0x02"),
-        Cmd(title: "扫描开",   hex: "DD0107", note: "RFScan 开始扫描"),
-        Cmd(title: "扫描停",   hex: "DD0105", note: "RFScan 停止扫描"),
-        Cmd(title: "读状态",   hex: "DD010D", note: "握手阶段补发"),
-        Cmd(title: "握手确认", hex: "DD010C", note: "0x64 帧之后回一条"),
-        Cmd(title: "存码列表", hex: "DD01D6", note: "读取设备里已存的码"),
-        Cmd(title: "发射查询", hex: "DD0CA4", note: "ListView 里的发送/查询"),
-        Cmd(title: "设置项",   hex: "DD0116", note: "进入设备设置"),
-        Cmd(title: "息屏",     hex: "DD0114", note: "设备回 0x14"),
-        Cmd(title: "关机",     hex: "DD0115", note: "设备回 0x15"),
-        Cmd(title: "版本查询", hex: "DD020B", note: "OTA 前查固件"),
-        Cmd(title: "查询",     hex: "DD87",   note: "其它查询")
+        Cmd(title: "握手 DE", hex: "DE"),
+        Cmd(title: "读记录数", hex: "DD010C"),
+        Cmd(title: "查询设备", hex: "DD010D"),
+        Cmd(title: "读全部记录", hex: "DD0109"),
+        Cmd(title: "停止接收", hex: "DD0102"),
+        Cmd(title: "停止扫描", hex: "DD0105"),
+        Cmd(title: "进入扫描", hex: "DD0107"),
+        Cmd(title: "息屏", hex: "DD0114"),
+        Cmd(title: "关机", hex: "DD0115"),
+        Cmd(title: "版本", hex: "DD020B"),
+        Cmd(title: "测试 C3", hex: "C3")
+    ]
+    /// 频率码（帧内模块字节 = 该值；顺序即官方下拉顺序）
+    static let freqs = ["303", "310", "315", "330", "350", "433", "370", "390", "430", "432", "418", "431", "434"]
+
+    /// 四路模块各自的「关闭」码（参考版 MODULE_FREQS 的「无」项）
+    static let offCodes = [5, 1, 3, 1]
+
+    /// 参考版每路可选频率（用于提示该路硬件支持范围）
+    static let moduleSupport = [
+        ["303", "310", "315", "330", "350"],
+        ["433"],
+        ["370", "390", "430"],
+        ["418"]
     ]
 
-    /// 原版拼接：前缀 "DD05A1"+"0"，之后每个模块追加 (编号-1) 再补一个 "0"
-    /// 结果每个模块占两字符，形如 "05" "01" "04" "03"
-    /// 四路模块可选频率（原版 Spinner 顺序：无,303,310,315,330,350,433,370,390,430,432,418,431,434）
-    /// 帧里发的是 (选中项-1)，所以 433M → 5
-    static let moduleFreqs = ["303", "310", "315", "330", "350", "433", "370", "390", "430", "432", "418", "431", "434"]
+    static let chips: [ChipDef] = [
+        ChipDef(code: 0, label: "2262", period: 90, keyByte: 0xC0, maxCount: 6561, forceModules: nil),
+        ChipDef(code: 1, label: "1527", period: 90, keyByte: 0x08, maxCount: 1048576, forceModules: nil),
+        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
+        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
+        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 1]),
+        ChipDef(code: 5, label: "61Bit", period: 75, keyByte: 0x0C, maxCount: 16777215, forceModules: nil)
+    ]
 
-    /// 芯片下拉（原版顺序 8 项）
-    static let chips = ["2262", "1527", "1527(不支持)", "23Bit早期", "23Bit后期", "23Bit全部", "61Bit", "无"]
+    static func chip(_ code: Int) -> ChipDef { chips.first { $0.code == code } ?? chips[0] }
 
-    /// 模块取值：1...13 = 频率表序号+1，0 = 关闭（帧里发 FF）
-    static func moduleByte(_ v: Int) -> String {
-        v <= 0 ? "FF" : String(format: "%02X", min(13, v) - 1)
+    // MARK: - 模块字节
+    /// v = 0 表示关闭；v = 1...13 表示 freqs[v-1]
+    static func moduleByte(_ moduleIndex: Int, _ v: Int) -> String {
+        if v <= 0 {
+            return String(format: "%02X", offCodes[min(moduleIndex, 3)])
+        }
+        return String(format: "%02X", min(freqs.count, v) - 1)
     }
 
-    static func startReceive(m1: Int, m2: Int, m3: Int, m4: Int) -> String {
-        func two(_ v: Int) -> String { moduleByte(v) }
-        return "DD05A1" + two(m1) + two(m2) + two(m3) + two(m4)
+    static func startReceive(_ m: [Int]) -> String {
+        var s = "DD05A1"
+        for i in 0..<4 { s += moduleByte(i, i < m.count ? m[i] : 0) }
+        return s
     }
 
-    static func paramCmd(sub: String, p1: Int, p2: Int, p3: Int) -> String {
-        let a = max(0, p1 - 1)
-        let b = max(0, p2 - 1)
-        let c = max(0, p3 - 1)
-        return "DD0C\(sub)\(a)0\(b)0\(c)0"
+    // MARK: - 键值（K1–K4：0 / 1 / F / H）
+    static let keySymbols = ["0", "1", "F", "H"]
+
+    /// 0→0、1→3、F→1、H→2（参考版 base-4 权重）
+    static func keyDigit(_ v: Int) -> Int {
+        switch v {
+        case 1: return 3
+        case 2: return 1
+        case 3: return 2
+        default: return 0
+        }
     }
 
-    /// 按键值(0/1/F) 打包：2262 每键 2 bit（00=0、01=1、11=F）
-    static func keyByte(key: String, chip: Int) -> UInt8 {
-        let chars = Array(key.uppercased())
-        var v: UInt8 = 0
-        for i in 0..<min(4, chars.count) {
-            let c = chars[i]
-            if chip == 0 {
-                if c == "1" { v |= UInt8(0x40 >> (2 * i)) }
-                if c == "F" { v |= UInt8(0xC0 >> (2 * i)) }
-            } else {
-                if c == "1" { v |= UInt8(0x80 >> (2 * i)) }
-                if c == "F" { v |= UInt8(0xC0 >> (2 * i)) }
+    static func encodeKey(chip: Int, keys: [Int]) -> Int {
+        let k = (0..<4).map { $0 < keys.count ? keys[$0] : 0 }
+        var v = 0
+        if chip == 0 {
+            for d in k { v = v * 4 + keyDigit(d) }
+        } else {
+            for d in k { v = v * 2 + (d == 1 ? 1 : 0) }
+        }
+        return v & 0xFF
+    }
+
+    /// 把默认键值字节拆回 K1–K4
+    static func decodeKey(chip: Int, byte: Int) -> [Int] {
+        var out = [0, 0, 0, 0]
+        if chip == 0 {
+            let b = byte & 0xFF
+            for i in 0..<4 {
+                let d = (b >> (2 * (3 - i))) & 0x3
+                out[i] = d == 0 ? 0 : (d == 1 ? 2 : (d == 2 ? 3 : 1))
+            }
+        } else {
+            for i in 0..<4 {
+                out[i] = (byte >> (3 - i)) & 1
             }
         }
-        return v
+        return out
     }
 
-    /// 扫描/发射帧：DD0CA3=扫描、DD0CA2=发射、DD0C06=保存该组、DD0C08=保存进度
-    /// 结构：前缀 + Σ("0"+模块序号) + 周期%02X + "0"+芯片号 + 正反扫 + 键值字节 + 计数3字节
-    static func scanFrame(code: String, modules: [Int], period: Int, count: Int,
-                          chip: Int, forward: Bool, key: String) -> String {
-        var s = code
-        for m in modules { s += moduleByte(m) }
-        s += String(format: "%02X", period & 0xFF)
-        s += "0" + String(chip)
+    static func keyText(_ keys: [Int]) -> String {
+        keys.map { $0 >= 0 && $0 < 4 ? keySymbols[$0] : "0" }.joined()
+    }
+
+    // MARK: - 扫描 / 发射帧
+    /// DD | 0C | cmd | m1 m2 m3 m4 | period | chip | dir | key | count(3B)
+    /// cmd: A3 扫描、A2 发射、06 保存该组、08 保存进度
+    static func frame(cmd: String, modules: [Int], period: Int, chip: Int,
+                      forward: Bool, keys: [Int], count: Int) -> String {
+        var s = "DD0C" + cmd
+        for i in 0..<4 { s += moduleByte(i, i < modules.count ? modules[i] : 0) }
+        s += String(format: "%02X", max(10, min(255, period)))
+        s += String(format: "%02X", chip & 0xFF)
         s += forward ? "00" : "01"
-        s += String(format: "%02X", Int(keyByte(key: key, chip: chip)))
+        s += String(format: "%02X", encodeKey(chip: chip, keys: keys))
         s += String(format: "%02X%02X%02X",
                     (count >> 16) & 0xFF, (count >> 8) & 0xFF, count & 0xFF)
         return s
+    }
+
+    /// 发射已选记录：DD0CA4 + 11 字节
+    static func transmitRecord(_ rec: [UInt8]) -> String {
+        var s = "DD0CA4"
+        for b in rec.prefix(11) { s += String(format: "%02X", b) }
+        return s
+    }
+
+    static func deleteDeviceRecord(_ index: Int) -> String {
+        String(format: "DD020B%02X", max(1, min(255, index)))
+    }
+
+    // MARK: - 地址码
+    /// 2262：8 位三态（0/F/1，基数 3）；1527：10 位十进制；其它：6 位十六进制
+    static func addressCode(chip: Int, count: Int) -> String {
+        let n = max(0, count)
+        if chip == 0 {
+            var v = max(0, n - 1)
+            let sym = ["0", "F", "1"]
+            var s = ""
+            for _ in 0..<8 {
+                s = sym[v % 3] + s
+                v /= 3
+            }
+            return s
+        }
+        if chip == 1 {
+            let v = max(0, n - 1) & 0xFFFFF
+            return String(format: "%010d", v)
+        }
+        return String(format: "%06X", n & 0xFFFFFF)
+    }
+
+    // MARK: - 11 字节码记录
+    struct Record {
+        var bytes: [UInt8]
+        var freqCode: Int
+        var freq: String
+        var period: Int
+        var chipCode: Int
+        var chipLabel: String
+        var code: String
+        var keys: [Int]
+
+        var hex: String { bytes.map { String(format: "%02X", $0) }.joined() }
+        var keyText: String { CmdTable.keyText(keys) }
+    }
+
+    static let recordFreqs = ["303", "310", "315", "330", "350", "370", "390", "418", "430", "433"]
+
+    static func decodeRecord(_ raw: [UInt8]) -> Record? {
+        guard raw.count >= 11 else { return nil }
+        let b = Array(raw.prefix(11))
+        let freqCode = Int(b[0])
+        let period = Int(b[1])
+        let chipCode = Int(b[2])
+        let freq = freqCode < recordFreqs.count ? recordFreqs[freqCode] : "?"
+        var code = ""
+        var keys = [0, 0, 0, 0]
+        if chipCode == 0 {
+            let v = (Int(b[3]) << 8) | Int(b[4])
+            code = base4(v, 8)
+            keys = fourDigits(Int(b[5]))
+        } else if chipCode == 1 {
+            let v = (Int(b[3]) << 12) | (Int(b[4]) << 4) | (Int(b[5]) >> 4 & 0xF)
+            code = base4(v, 10)
+            let nib = Int(b[5]) & 0xF
+            keys = (0..<4).map { (nib >> (3 - $0)) & 1 }
+        } else {
+            code = b[3..<7].map { String(format: "%02X", $0) }.joined()
+            let nib = Int(b[5]) & 0xF
+            keys = (0..<4).map { (nib >> (3 - $0)) & 1 }
+        }
+        return Record(bytes: b, freqCode: freqCode, freq: freq, period: period,
+                      chipCode: chipCode,
+                      chipLabel: chip(chipCode).label,
+                      code: code, keys: keys)
+    }
+
+    private static func base4(_ value: Int, _ width: Int) -> String {
+        let sym = ["0", "F", "H", "1"]
+        var v = max(0, value)
+        var s = ""
+        for _ in 0..<width {
+            s = sym[v & 0x3] + s
+            v >>= 2
+        }
+        return s
+    }
+
+    private static func fourDigits(_ byte: Int) -> [Int] {
+        let sym = ["0", "F", "H", "1"]
+        let s = base4(byte, 4)
+        return s.map { c in
+            if let i = sym.firstIndex(of: String(c)) { return i }
+            return 0
+        }
     }
 }
