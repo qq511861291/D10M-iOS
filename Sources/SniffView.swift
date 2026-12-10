@@ -4,36 +4,30 @@ struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
 
-    @AppStorage("mod1") private var m1 = 1
-    @AppStorage("mod2") private var m2 = 1
-    @AppStorage("mod3") private var m3 = 1
-    @AppStorage("mod4") private var m4 = 1
+    @AppStorage("fm1") private var m1 = 6
+    @AppStorage("fm2") private var m2 = 6
+    @AppStorage("fm3") private var m3 = 6
+    @AppStorage("fm4") private var m4 = 6
     @AppStorage("autoSave") private var autoSave = true
 
     @State private var receiving = false
 
-    private func moduleTile(_ title: String, _ value: Binding<Int>) -> some View {
-        Button {
-            value.wrappedValue = value.wrappedValue >= 6 ? 1 : value.wrappedValue + 1
-        } label: {
-            HStack {
-                Text(title).font(.subheadline).foregroundColor(.secondary)
-                Spacer()
-                Text("\(value.wrappedValue)")
-                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.blue)
+    private func freqMenu(_ title: String, _ value: Binding<Int>) -> some View {
+        HStack {
+            Text(title).font(.subheadline).foregroundColor(.secondary)
+            Spacer()
+            Picker("", selection: value) {
+                ForEach(1...CmdTable.moduleFreqs.count, id: \.self) { i in
+                    Text("\(CmdTable.moduleFreqs[i - 1])M").tag(i)
+                }
             }
-            .padding(.vertical, 9)
-            .padding(.horizontal, 10)
-            .background(Color(.tertiarySystemGroupedBackground))
-            .cornerRadius(10)
+            .labelsHidden()
+            .pickerStyle(.menu)
         }
-        .buttonStyle(.plain)
-    }
-
-
-    private var startFrame: String {
-        CmdTable.startReceive(m1: m1, m2: m2, m3: m3, m4: m4)
+        .padding(.vertical, 7)
+        .padding(.horizontal, 10)
+        .background(Color(.tertiarySystemGroupedBackground))
+        .cornerRadius(10)
     }
 
     var body: some View {
@@ -50,18 +44,18 @@ struct SniffView: View {
                         }
                         VStack(spacing: 8) {
                             HStack(spacing: 8) {
-                                moduleTile("模块 1", $m1)
-                                moduleTile("模块 2", $m2)
+                                freqMenu("模块 1", $m1)
+                                freqMenu("模块 2", $m2)
                             }
                             HStack(spacing: 8) {
-                                moduleTile("模块 3", $m3)
-                                moduleTile("模块 4", $m4)
+                                freqMenu("模块 3", $m3)
+                                freqMenu("模块 4", $m4)
                             }
                             HStack(spacing: 8) {
-                                Button("全部 = 1") { m1 = 1; m2 = 1; m3 = 1; m4 = 1 }
+                                Button("全部 433M") { m1 = 6; m2 = 6; m3 = 6; m4 = 6 }
                                     .font(.caption)
                                     .buttonStyle(.bordered)
-                                Text("四个值要一致才接收（1—6 号模块）")
+                                Text("四路可分别设频率，各自独立生效")
                                     .font(.caption2).foregroundColor(.secondary)
                             }
                         }
