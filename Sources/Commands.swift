@@ -92,13 +92,23 @@ enum CmdTable {
         }
     }
 
+    /// 官方 APK onTX 里的键值字节算法（按芯片分流，已逐步核到字节级）：
+    /// 2262：第 i 位为「1」→ 置 bit(4-i)，即 0x10>>i
+    /// 1527：第 i 位为「1」→ 置 bit(3-i)，即 0x08>>i
+    /// 其他：每 2 位一组，「1」→ 0x40>>2i，「F」→ 0xC0>>2i
     static func encodeKey(chip: Int, keys: [Int]) -> Int {
         let k = (0..<4).map { $0 < keys.count ? keys[$0] : 0 }
         var v = 0
-        if chip == 0 {
-            for d in k { v = v * 3 + keyTri(d) }
-        } else {
-            for d in k { v = v * 2 + (d == 1 ? 1 : 0) }
+        switch chip {
+        case 0:
+            for i in 0..<4 where k[i] == 1 { v |= 0x10 >> i }
+        case 1:
+            for i in 0..<4 where k[i] == 1 { v |= 0x08 >> i }
+        default:
+            for i in 0..<4 {
+                if k[i] == 1 { v |= 0x40 >> (2 * i) }
+                else if k[i] == 2 { v |= 0xC0 >> (2 * i) }
+            }
         }
         return v & 0xFF
     }
@@ -106,16 +116,17 @@ enum CmdTable {
     /// 把默认键值字节拆回 K1–K4
     static func decodeKey(chip: Int, byte: Int) -> [Int] {
         var out = [0, 0, 0, 0]
-        if chip == 0 {
-            var b = byte & 0xFF
-            for i in (0..<4).reversed() {
-                let d = b % 3
-                b /= 3
-                out[i] = d == 0 ? 0 : (d == 1 ? 2 : 1)
-            }
-        } else {
+        let b = byte & 0xFF
+        switch chip {
+        case 0:
+            for i in 0..<4 where (b & (0x10 >> i)) != 0 { out[i] = 1 }
+        case 1:
+            for i in 0..<4 where (b & (0x08 >> i)) != 0 { out[i] = 1 }
+        default:
             for i in 0..<4 {
-                out[i] = (byte >> (3 - i)) & 1
+                let m1 = 0x40 >> (2 * i), m2 = 0xC0 >> (2 * i)
+                if (b & m1) == m1 { out[i] = 1 }
+                else if (b & m2) == m2 { out[i] = 2 }
             }
         }
         return out
@@ -275,17 +286,6 @@ enum CmdTable {
     }
 
     static func recvKey(chip: Int, _ b0: Int, _ b1: Int, _ b2: Int) -> String {
-        if chip == 0 {
-            // 2262：4 位三态
-            let sym = ["0", "F", "1"]
-            var v = b2 & 0xFF
-            var out: [String] = []
-            for _ in 0..<4 { out.insert(sym[v % 3], at: 0); v /= 3 }
-            return out.joined()
-        }
-        let nib = ((b0 << 16) | (b1 << 8) | b2) & 0xF
-        var t = String(nib, radix: 2)
-        while t.count < 4 { t = "0" + t }
-        return t
+        return keyText(decodeKey(chip: chip, byte: b2))
     }
 }
