@@ -87,6 +87,14 @@ final class CodeStore: ObservableObject {
         save()
     }
 
+    @discardableResult
+    func rename(id: UUID, to name: String) -> Bool {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return false }
+        items[i].note = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        save()
+        return true
+    }
+
     func remove(_ c: SavedCode) {
         items.removeAll { $0.id == c.id }
         save()
