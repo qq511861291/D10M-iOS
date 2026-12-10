@@ -169,6 +169,11 @@ struct ScanView: View {
                             .padding(.horizontal, 10)
                             .background(Color(.tertiarySystemGroupedBackground))
                             .cornerRadius(9)
+                        if ble.scanCounter >= 0 {
+                            Text("设备回报：计数 \(ble.scanCounter) · 地址码 \(ble.scanAddr)")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundColor(.green)
+                        }
                         HStack(spacing: 8) {
                             keyTile("K1", $k1)
                             keyTile("K2", $k2)
