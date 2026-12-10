@@ -191,8 +191,8 @@ enum CmdTable {
             return s
         }
         if chip == 1 {
-            let v = max(0, n - 1) & 0xFFFFF
-            return String(format: "%010d", v)
+            // 小程序：x((count-1) & 0xFFFFF, 10)，四位符号表 0/F/H/1
+            return base4(max(0, n - 1) & 0xFFFFF, 10)
         }
         return String(format: "%06X", n & 0xFFFFFF)
     }
