@@ -12,6 +12,8 @@ struct SettingsView: View {
     @AppStorage("pref.keyHaptic") private var keyHaptic = false
     @AppStorage("pref.darkMode") private var darkMode = false
     @AppStorage("autoHandshake") private var autoHandshake = true
+    @AppStorage("pref.showLog") private var showLog = false
+    @AppStorage("pref.showQuickCmd") private var showQuickCmd = false
 
     @State private var showProtocol = false
 
@@ -58,6 +60,10 @@ struct SettingsView: View {
                         MPToggleLine(title: "四键按键震动反馈", isOn: $keyHaptic)
                         Divider().background(MP.line)
                         MPToggleLine(title: "夜间深色模式", isOn: $darkMode)
+                        Divider().background(MP.line)
+                        MPToggleLine(title: "显示通信日志", isOn: $showLog)
+                        Divider().background(MP.line)
+                        MPToggleLine(title: "显示常用指令", isOn: $showQuickCmd)
                     }
 
                     MPSectionLabel(text: "协议配置")
