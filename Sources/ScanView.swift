@@ -4,10 +4,10 @@ struct ScanView: View {
     @ObservedObject private var ble = BLEManager.shared
 
     @AppStorage("scanChip") private var chip = 1
-    @AppStorage("fm1") private var m1 = 0
-    @AppStorage("fm2") private var m2 = 5
-    @AppStorage("fm3") private var m3 = 0
-    @AppStorage("fm4") private var m4 = 0
+    @AppStorage("fm1") private var m1 = 3
+    @AppStorage("fm2") private var m2 = 1
+    @AppStorage("fm3") private var m3 = 3
+    @AppStorage("fm4") private var m4 = 1
     @AppStorage("scanPeriod") private var period = 90
     @AppStorage("scanCount") private var count = 89
     @AppStorage("scanForward") private var forward = true
@@ -30,9 +30,8 @@ struct ScanView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundColor(.secondary)
             Picker("", selection: value) {
-                Text("关闭").tag(0)
-                ForEach(1...CmdTable.freqs.count, id: \.self) { i in
-                    Text("\(CmdTable.freqs[i - 1])M").tag(i)
+                ForEach(CmdTable.moduleFreqs[index], id: \.code) { f in
+                    Text(f.label).tag(f.code)
                 }
             }
             .labelsHidden()
@@ -70,10 +69,7 @@ struct ScanView: View {
         let k = CmdTable.decodeKey(chip: d.code, byte: d.keyByte)
         k1 = k[0]; k2 = k[1]; k3 = k[2]; k4 = k[3]
         if let fm = d.forceModules {
-            m1 = fm[0] == 5 ? 0 : fm[0] + 1
-            m2 = fm[1] == 1 ? 0 : fm[1] + 1
-            m3 = fm[2] == 3 ? 0 : fm[2] + 1
-            m4 = fm[3] == 1 ? 0 : fm[3] + 1
+            m1 = fm[0]; m2 = fm[1]; m3 = fm[2]; m4 = fm[3]
         }
     }
 
@@ -117,7 +113,7 @@ struct ScanView: View {
                                 freqMenu("模块 3", $m3, index: 2)
                                 freqMenu("模块 4", $m4, index: 3)
                             }
-                            Text("每路可单独设频率，选「关闭」即该路不工作")
+                            Text("每路按硬件表选频率，「无」= 该路不工作")
                                 .font(.caption2).foregroundColor(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
