@@ -59,7 +59,7 @@ enum CmdTable {
     /// 下发用的芯片字节。部分固件把 2262/1527 的编号是反的，
     /// 默认按「互换」下发：2262→01、1527→00（可在设置里切回标准）
     static var swapChip: Bool {
-        get { UserDefaults.standard.object(forKey: "chipSwap") as? Bool ?? false }
+        get { UserDefaults.standard.object(forKey: "chipSwap") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "chipSwap") }
     }
 
