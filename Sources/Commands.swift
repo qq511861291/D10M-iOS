@@ -276,11 +276,11 @@ enum CmdTable {
 
     /// 2262 = 16bit 码值 + 1；1527 = 20bit，低 4 位是按键；其它 = 24bit 原码
     /// 记录里的频率顺序（与设备 11 字节记录第 0 字节对应）
-    static let recordFreqs = ["303M","310M","315M","330M","350M","370M","390M","418M","430M","433M"]
+    static let recordFreqList = ["303M","310M","315M","330M","350M","370M","390M","418M","430M","433M"]
 
     /// 由界面参数拼一条 11 字节设备记录（手机数据没有 recordHex 时用它补）
     static func record11(freq: String, chipCode: Int, period: Int, codeStr: String, keys: [Int]) -> [UInt8]? {
-        let freqIdx = recordFreqs.firstIndex(of: freq + "M") ?? recordFreqs.firstIndex(of: freq) ?? 9
+        let freqIdx = recordFreqList.firstIndex(of: freq + "M") ?? recordFreqList.firstIndex(of: freq) ?? 9
         var b: [UInt8] = [UInt8(freqIdx & 0xFF), UInt8(max(10, min(255, period))), UInt8(chipCode & 0xFF), 0, 0, 0]
         let kb = encodeKey(chip: chipCode, keys: keys)
         if chipCode == 0 {
