@@ -63,6 +63,21 @@ struct ScanView: View {
         count = min(d.maxCount, max(1, count))
     }
 
+    /// 模块1 关闭码候选测试帧：M2 固定 433M，M3/M4 关闭，M1 用传入的候选值
+    private func closeCodeTest(_ m1: Int) -> String {
+        var f = "DD0CA2"
+        f += String(format: "%02X", m1)
+        f += "00"                                  // 模块2 = 433M
+        f += String(format: "%02X", CmdTable.offCode(2))
+        f += String(format: "%02X", CmdTable.offCode(3))
+        f += "5A"                                  // 周期 90
+        f += String(format: "%02X", CmdTable.chipByte(chip))
+        f += "00"
+        f += String(format: "%02X", frameKeyByte)
+        f += "000001"
+        return f
+    }
+
     /// 发码前把设备从「接收 / 上次扫描」状态复位，避免还停在接收态导致串码
     private func prepareDevice(_ then: @escaping () -> Void) {
         ble.sendHex("DD0102")                                   // 停止接收
@@ -385,6 +400,19 @@ struct ScanView: View {
                             MPButton(title: "自检B 芯片01", style: .secondary) {
                                 ble.append(.sys, "自检B → \(CmdTable.templateChip01)")
                                 ble.sendHex(CmdTable.templateChip01)
+                            }
+                        }
+                        Divider().background(MP.line)
+                        Text("模块1 关闭码实测：模块2 固定 433M，其余关闭，只换模块1 的字节。\n每点一个，看频谱仪 / Remote Master 上 315 有没有消失、只剩 433。哪个值让多余的频率消失，哪个就是真正的关闭码。")
+                            .font(.system(size: 12)).foregroundColor(MP.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 6) {
+                            ForEach([0x05, 0x06, 0x07, 0x0F, 0xFF], id: \.self) { v in
+                                MPButton(title: String(format: "%02X", v), style: .soft, small: true) {
+                                    let f = closeCodeTest(v)
+                                    ble.append(.sys, "模块测试 模块1=\(String(format: "%02X", v)) → \(f)")
+                                    ble.sendHex(f)
+                                }
                             }
                         }
                         Text("A \(CmdTable.templateChip00)")
