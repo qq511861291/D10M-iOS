@@ -1,0 +1,242 @@
+import SwiftUI
+
+struct ScanView: View {
+    @ObservedObject private var ble = BLEManager.shared
+
+    @AppStorage("scanChip") private var chip = 0
+    @AppStorage("fm1") private var m1 = 2
+    @AppStorage("fm2") private var m2 = 0
+    @AppStorage("fm3") private var m3 = 2
+    @AppStorage("fm4") private var m4 = 0
+    @AppStorage("scanPeriod") private var period = 90
+    @AppStorage("scanCount") private var count = 1
+    @AppStorage("scanForward") private var forward = true
+    @AppStorage("scanK1") private var k1 = 0
+    @AppStorage("scanK2") private var k2 = 0
+    @AppStorage("scanK3") private var k3 = 1
+    @AppStorage("scanK4") private var k4 = 0
+
+    private var modules: [Int] { [m1, m2, m3, m4] }
+    private var keys: [Int] { [k1, k2, k3, k4] }
+    private var chipDef: ChipDef { CmdTable.chip(chip) }
+    private var keyText: String { keys.map { CmdTable.keySymbols[$0] }.joined() }
+
+    private var liveAddr: String { CmdTable.addressCode(chip: chip, count: count) }
+
+    private func frame(_ cmd: String) -> String {
+        CmdTable.frame(cmd: cmd, modules: modules, period: period, chip: chip,
+                       forward: forward, keys: keys, count: count)
+    }
+
+    private func moduleBox(_ title: String, _ value: Binding<Int>, index: Int) -> some View {
+        let list = CmdTable.moduleFreqs[index]
+        let label = list.first { $0.code == value.wrappedValue }?.label ?? "无"
+        return MPSelectBox(label: title, value: label,
+                           options: list.map { f in (f.label, { value.wrappedValue = f.code }) })
+    }
+
+    private func keyTile(_ name: String, _ value: Binding<Int>) -> some View {
+        let active = value.wrappedValue != 0
+        return Button {
+            value.wrappedValue = (value.wrappedValue + 1) % 4
+        } label: {
+            HStack(spacing: 6) {
+                Text(name).font(.system(size: 14)).foregroundColor(MP.gray)
+                Spacer(minLength: 2)
+                Text(CmdTable.keySymbols[value.wrappedValue])
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(active ? MP.blue : MP.title)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(active ? MP.fieldBg.opacity(0.7) : MP.card)
+            .cornerRadius(8)
+            .overlay(RoundedRectangle(cornerRadius: 8)
+                .stroke(active ? MP.blue : MP.fieldBorder, lineWidth: active ? 1.4 : 0.8))
+        }
+        .buttonStyle(.plain)
+    }
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 12) {
+                    HStack(spacing: 6) {
+                        MPTitle(text: "扫描模式")
+                        MPPill(text: ble.isConnected ? "在线" : "离线", color: ble.isConnected ? MP.green : MP.gray)
+                        Spacer()
+                        if let b = ble.battery, b > 0 { MPPill(text: "电量 \(b)%", color: MP.green) }
+                        Button("读参") { ble.sendHex("DD010D") }
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(MP.blue)
+                    }
+
+                    MPCard {
+                        HStack(spacing: 8) {
+                            MPSelectBox(label: "芯片", value: chipDef.label,
+                                        options: CmdTable.chips.map { c in (c.label, { chip = c.code }) })
+                                .frame(width: 150)
+                            Spacer()
+                            Text("正扫").font(.system(size: 15)).foregroundColor(MP.title)
+                            Toggle("", isOn: $forward)
+                                .labelsHidden()
+                                .toggleStyle(SwitchToggleStyle(tint: MP.blue))
+                        }
+                        Divider().background(MP.line)
+                        HStack(spacing: 8) {
+                            moduleBox("模块 1", $m1, index: 0)
+                            moduleBox("模块 2", $m2, index: 1)
+                        }
+                        HStack(spacing: 8) {
+                            moduleBox("模块 3", $m3, index: 2)
+                            moduleBox("模块 4", $m4, index: 3)
+                        }
+                    }
+
+                    MPCard {
+                        HStack(spacing: 14) {
+                            Text("扫描参数").font(.system(size: 17, weight: .bold)).foregroundColor(MP.title)
+                            Spacer()
+                            Button("保存进度") {
+                                ble.sendHex(frame("08"))
+                                ble.append(.sys, "保存进度 计数 \(count)")
+                            }.font(.system(size: 14)).foregroundColor(MP.blue)
+                            Button("备份扫描日志") { ble.sendHex("DD010C") }
+                                .font(.system(size: 14)).foregroundColor(MP.blue)
+                        }
+
+                        HStack(spacing: 8) {
+                            Text("周期").font(.system(size: 15)).foregroundColor(MP.gray)
+                            MPFieldBox(text: "\(period)")
+                            Text("μs").font(.system(size: 14)).foregroundColor(MP.gray)
+                            Spacer()
+                            Button { period = max(10, period - 1) } label: {
+                                Text("−").font(.system(size: 18, weight: .medium)).foregroundColor(MP.blue)
+                                    .frame(width: 42, height: 34).background(MP.fieldBg).cornerRadius(8)
+                            }.buttonStyle(.plain)
+                            Button { period = min(255, period + 1) } label: {
+                                Text("+").font(.system(size: 18, weight: .medium)).foregroundColor(MP.blue)
+                                    .frame(width: 42, height: 34).background(MP.fieldBg).cornerRadius(8)
+                            }.buttonStyle(.plain)
+                        }
+                        Slider(value: Binding(get: { Double(period) }, set: { period = Int($0) }),
+                               in: 10...255, step: 1).accentColor(MP.blue)
+
+                        Divider().background(MP.line)
+
+                        HStack(spacing: 8) {
+                            Text("计数").font(.system(size: 15)).foregroundColor(MP.gray)
+                            TextField("", value: Binding(get: { count },
+                                                         set: { count = min(chipDef.maxCount, max(0, $0)) }),
+                                      format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.center)
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundColor(MP.title)
+                                .frame(width: 88)
+                                .padding(.vertical, 7)
+                                .background(MP.fieldBg)
+                                .cornerRadius(8)
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(MP.blue, lineWidth: 1))
+                            Spacer()
+                            Text("/ \(chipDef.maxCount)").font(.system(size: 15)).foregroundColor(MP.gray)
+                        }
+                        Slider(value: Binding(get: { Double(min(count, chipDef.maxCount)) },
+                                              set: { count = Int($0) }),
+                               in: 0...Double(min(chipDef.maxCount, 10000)), step: 1).accentColor(MP.blue)
+                        HStack(spacing: 8) {
+                            ForEach([-10, -1, 1, 10], id: \.self) { d in
+                                Button {
+                                    count = min(chipDef.maxCount, max(0, count + d))
+                                } label: {
+                                    Text(d > 0 ? "+\(d)" : "\(d)")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(MP.blue)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 9)
+                                        .background(MP.fieldBg).cornerRadius(9)
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    MPCard {
+                        HStack(spacing: 8) {
+                            Text("实时地址码").font(.system(size: 17, weight: .bold)).foregroundColor(MP.title)
+                            Spacer()
+                            Text("按键值").font(.system(size: 14)).foregroundColor(MP.gray)
+                            Text(keyText)
+                                .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                                .foregroundColor(MP.navy)
+                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .background(MP.fieldBg).cornerRadius(6)
+                        }
+                        Text(liveAddr)
+                            .font(.system(size: 22, weight: .bold, design: .monospaced))
+                            .foregroundColor(MP.navy)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 11).padding(.horizontal, 12)
+                            .background(MP.fieldBg.opacity(0.75))
+                            .cornerRadius(9)
+                        if ble.scanCounter >= 0 {
+                            Text("扫到的位置：计数 \(ble.scanCounter) · \(CmdTable.addressCode(chip: chip, count: ble.scanCounter))（已自动定位）")
+                                .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.green)
+                        }
+                        HStack(spacing: 8) {
+                            keyTile("K1", $k1)
+                            keyTile("K2", $k2)
+                            keyTile("K3", $k3)
+                            keyTile("K4", $k4)
+                        }
+                    }
+
+                    MPCard {
+                        HStack(spacing: 8) {
+                            MPButton(title: "开始扫描（\(forward ? "正扫" : "反扫")）", style: .primary) {
+                                ble.sendHex(frame("A3"))
+                                ble.append(.sys, "开始扫描 计数 \(count) → \(liveAddr)")
+                            }
+                            MPButton(title: "停止扫描") { ble.sendHex("DD0105") }
+                        }
+                        HStack(spacing: 8) {
+                            MPButton(title: "发射该码") {
+                                ble.append(.sys, "发射 计数 \(count) → \(liveAddr) / 帧 \(frame("A2"))")
+                                ble.sendHex(frame("A2"))
+                            }
+                            MPButton(title: "保存该组") { ble.sendHex(frame("06")) }
+                        }
+                    }
+
+                    MPCard {
+                        HStack {
+                            Text("下发帧").font(.system(size: 15, weight: .semibold)).foregroundColor(MP.title)
+                            Spacer()
+                            MPPill(text: "实时预览", color: MP.blue)
+                        }
+                        Text("A3 \(frame("A3"))")
+                            .font(.system(size: 11, design: .monospaced)).foregroundColor(MP.gray)
+                        Text("A2 \(frame("A2"))")
+                            .font(.system(size: 11, design: .monospaced)).foregroundColor(MP.gray)
+                    }
+
+                    MPCard {
+                        LogListView().frame(height: 260)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            }
+            .background(MP.bg)
+            .navigationTitle("扫描与发射")
+            .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: ble.scanCounter) { v in
+                if v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
+            }
+            .onChange(of: chip) { _ in
+                count = min(chipDef.maxCount, max(0, count))
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+}
