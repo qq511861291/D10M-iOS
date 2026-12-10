@@ -35,6 +35,7 @@ struct FoundDevice: Identifiable {
 }
 
 final class BLEManager: NSObject, ObservableObject {
+    static let shared = BLEManager()
 
     // MARK: - UUIDs (来自 APK 反编译)
     static let svcUUID   = CBUUID(string: "0000FFE0-0000-1000-8000-00805F9B34FB")
@@ -196,6 +197,7 @@ final class BLEManager: NSObject, ObservableObject {
                 self.lastCode = "第 \(idx) 组 · \(f)M · \(pr) · \(width)us · \(code)"
                 self.deviceState = "收到第 \(idx) 组码"
             }
+            CodeStore.shared.add(SavedCode(group: idx, freq: f, proto: pr, width: width, code: code))
             append(.sys, "学习到码：\(f)M / \(pr) / \(width)us / \(code)")
         }
     }
