@@ -192,7 +192,7 @@ final class BLEManager: NSObject, ObservableObject {
                 let end = min(idx + chunkSize, data.count)
                 let chunk = data.subdata(in: idx..<end)
                 self.append(.tx, chunk.hexString)
-                p.writeValue(chunk, for: ch, type: .withResponse)
+                p.writeValue(chunk, for: ch, type: .withoutResponse)
                 idx = end
                 Thread.sleep(forTimeInterval: 0.03)
             }
@@ -459,7 +459,28 @@ final class BLEManager: NSObject, ObservableObject {
     }
 
     func transmit(recordHex: String) {
+        append(.sys, "发射已选记录 DD0CA4\(recordHex)")
         sendHex("DD0CA4" + recordHex)
+    }
+
+    /// 用扫描发射帧（0CA2）重发一条记录：按记录的频率自动选模块
+    func transmitAsScan(_ bytes: [UInt8]) {
+        guard bytes.count >= 6 else { return }
+        let freqIdx = Int(bytes[0]), period = Int(bytes[1]), chip = Int(bytes[2])
+        let freqLabel = freqIdx < BLEManager.freqNames.count ? BLEManager.freqNames[freqIdx] : ""
+        var mods = [5, 1, 3, 1]
+        switch freqLabel {
+        case "315": mods = [2, 1, 3, 1]
+        case "433": mods = [5, 0, 3, 1]
+        case "430": mods = [5, 1, 2, 1]
+        case "418": mods = [5, 1, 3, 0]
+        default: break
+        }
+        let count = CmdTable.recvCount(chip: chip, Int(bytes[3]), Int(bytes[4]), Int(bytes[5]))
+        let frame = CmdTable.frameRaw(cmd: "A2", modules: mods, period: period,
+                                      chip: chip, direction: 0, keyByte: Int(bytes[5]), count: count)
+        append(.sys, "扫描帧发射 (\(freqLabel)M, 计数 \(count)) \(frame)")
+        sendHex(frame)
     }
 
     private func setState(_ s: String) {
