@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("chipSwap") private var chipSwap = true
     @State private var rawHex = ""
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
@@ -53,7 +52,8 @@ struct SettingsView: View {
 
                     MPSectionLabel(text: "协议配置")
                     MPCard {
-                        Toggle("2262 / 1527 芯片编号互换", isOn: $chipSwap)
+                        Text("芯片字节：2262=00、1527=01（与小程序一致，已取消互换）")
+                            .font(.system(size: 12)).foregroundColor(MP.gray)
                             .font(.system(size: 15))
                         Divider().background(MP.line)
                         MPRow(label: "已配置指令", value: "\(CmdTable.common.count) / 32 条", valueColor: MP.title)
