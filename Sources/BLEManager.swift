@@ -56,6 +56,20 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var scanAddr: String = ""
     @Published var lastRecord: String = ""
     @Published var lastCodeAddr: String = ""
+    @Published var lastSignal: Signal?
+    @Published var rxFrameCount = 0
+
+    struct Signal: Equatable {
+        var group = 0
+        var chipLabel = ""
+        var chipCode = 0
+        var freqLabel = ""
+        var period = 90
+        var count = 0
+        var codeStr = ""
+        var keyStr = ""
+        var rawHex = ""
+    }
 
     /// 计数 → 8 位三态地址码（0/1/F），6561 = 3^8
     static func tritString(_ n: Int) -> String {
@@ -202,8 +216,8 @@ final class BLEManager: NSObject, ObservableObject {
         // 扫描进度帧：DD 00 00 XX / DD 00 XX / DD 03 XX XX XX
         if b0 == 0xDD {
             var progress: Int? = nil
-            if data.count == 4 && data[1] == 0x00 && data[2] == 0x00 { progress = Int(data[3]) }
-            if data.count == 3 && data[1] == 0x00 { progress = (Int(data[1]) << 8) | Int(data[2]) }
+            if data.count == 4 { progress = (Int(data[1]) << 16) | (Int(data[2]) << 8) | Int(data[3]) }
+            if data.count == 3 { progress = (Int(data[1]) << 8) | Int(data[2]) }
             if data.count == 5 && data[1] == 0x03 {
                 progress = (Int(data[2]) << 16) | (Int(data[3]) << 8) | Int(data[4])
             }
@@ -218,7 +232,20 @@ final class BLEManager: NSObject, ObservableObject {
         if b0 == 0xDD && data.count == 12, data[1] <= 9, data[3] <= 5 {
             let raw = Array(data[1..<12])
             if let rec = CmdTable.decodeRecord(raw) {
-                DispatchQueue.main.async { self.lastRecord = "\(rec.freq)M · \(rec.chipLabel) · \(rec.period)us · \(rec.code) · K\(rec.keyText)" }
+                var sig = Signal()
+                sig.chipCode = rec.chipCode
+                sig.chipLabel = rec.chipLabel
+                sig.freqLabel = rec.freq
+                sig.period = rec.period
+                sig.codeStr = rec.code
+                sig.keyStr = rec.keys.map { "\($0)" }.joined()
+                sig.count = raw.count > 4 ? CmdTable.recvCount(chip: rec.chipCode, Int(raw[3]), Int(raw[4]), Int(raw[5])) : 0
+                sig.rawHex = data.hexString.replacingOccurrences(of: " ", with: "")
+                DispatchQueue.main.async {
+                    self.lastRecord = "\(rec.freq)M · \(rec.chipLabel) · \(rec.period)us · \(rec.code) · K\(rec.keyText)"
+                    self.lastSignal = sig
+                    self.rxFrameCount += 1
+                }
                 if CodeStore.shared.add(SavedCode(group: 0, freq: rec.freq, proto: rec.chipLabel,
                                                  width: rec.period, code: rec.code,
                                                  recordHex: rec.hex, keys: rec.keyText)) {
@@ -234,21 +261,35 @@ final class BLEManager: NSObject, ObservableObject {
             let freq = Int(data[2])
             let width = Int(data[3])
             let proto = Int(data[4])
-            let code = data.subdata(in: 5..<8).hexString.replacingOccurrences(of: " ", with: "")
+            let b5 = Int(data[5]), b6 = Int(data[6]), b7 = Int(data[7])
             let f = freq < BLEManager.freqNames.count ? BLEManager.freqNames[freq] : "?\(freq)"
             let pr = proto < BLEManager.protoNames.count ? BLEManager.protoNames[proto] : "?\(proto)"
-            let value = (Int(data[5]) << 16) | (Int(data[6]) << 8) | Int(data[7])
-            // 用「实时地址码」的写法表示收到的码：2262 是 0/F/1 三态 8 位，1527 是 10 位十进制
-            let chipIdx = proto <= 5 ? proto : 0
-            let addr = CmdTable.addressCode(chip: chipIdx, count: value + 1)
+            let chipIdx = proto == 0 ? 0 : (proto == 1 ? 1 : proto)
+            let cnt = CmdTable.recvCount(chip: chipIdx, b5, b6, b7)
+            let codeStr = CmdTable.recvCode(chip: chipIdx, b5, b6, b7)
+            let keyStr = CmdTable.recvKey(chip: chipIdx, b5, b6, b7)
+            var sig = Signal()
+            sig.group = idx
+            sig.chipCode = chipIdx
+            sig.chipLabel = CmdTable.chip(chipIdx).label
+            sig.freqLabel = f
+            sig.period = width
+            sig.count = cnt
+            sig.codeStr = codeStr
+            sig.keyStr = keyStr
+            sig.rawHex = data.hexString.replacingOccurrences(of: " ", with: "")
             DispatchQueue.main.async {
-                self.lastCodeAddr = addr
+                self.lastSignal = sig
+                self.rxFrameCount += 1
+                self.lastCodeAddr = codeStr
                 self.lastCode = "\(f)M · \(pr) · \(width)us · 第 \(idx) 组"
                 self.deviceState = "收到第 \(idx) 组码"
             }
-            CodeStore.shared.add(SavedCode(group: idx, freq: f, proto: pr, width: width,
-                                           code: code, recordHex: nil, keys: nil, addr: addr))
-            append(.sys, "学习到码：\(f)M / \(pr) / \(width)us / 地址码 \(addr) / 原始 \(code)")
+            append(.sys, "学习到码：\(f)M / \(pr) / \(width)us / 码值 \(codeStr) / 按键 \(keyStr)")
+            if UserDefaults.standard.bool(forKey: "autoSave") {
+                CodeStore.shared.add(SavedCode(group: idx, freq: f, proto: pr, width: width,
+                                               code: codeStr, recordHex: nil, keys: keyStr, addr: codeStr))
+            }
         }
     }
 
