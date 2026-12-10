@@ -4,35 +4,36 @@ struct SniffView: View {
     @ObservedObject private var ble = BLEManager.shared
     @ObservedObject private var store = CodeStore.shared
 
-    @AppStorage("fm1") private var m1 = 6
-    @AppStorage("fm2") private var m2 = 6
-    @AppStorage("fm3") private var m3 = 6
-    @AppStorage("fm4") private var m4 = 6
+    @AppStorage("fm1") private var m1 = 0
+    @AppStorage("fm2") private var m2 = 5
+    @AppStorage("fm3") private var m3 = 0
+    @AppStorage("fm4") private var m4 = 0
     @AppStorage("autoSave") private var autoSave = true
 
     @State private var receiving = false
 
     private func freqMenu(_ title: String, _ value: Binding<Int>) -> some View {
-        HStack {
-            Text(title).font(.subheadline).foregroundColor(.secondary)
-            Spacer()
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption2).foregroundColor(.secondary)
             Picker("", selection: value) {
                 Text("关闭").tag(0)
-                ForEach(1...CmdTable.moduleFreqs.count, id: \.self) { i in
-                    Text("\(CmdTable.moduleFreqs[i - 1])M").tag(i)
+                ForEach(1...CmdTable.freqs.count, id: \.self) { i in
+                    Text("\(CmdTable.freqs[i - 1])M").tag(i)
                 }
             }
             .labelsHidden()
             .pickerStyle(.menu)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 7)
-        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.tertiarySystemGroupedBackground))
         .cornerRadius(10)
     }
 
     private var startFrame: String {
-        CmdTable.startReceive(m1: m1, m2: m2, m3: m3, m4: m4)
+        CmdTable.startReceive([m1, m2, m3, m4])
     }
 
     var body: some View {
@@ -47,22 +48,18 @@ struct SniffView: View {
                                 .font(.caption)
                                 .foregroundColor(ble.isConnected ? .green : .secondary)
                         }
-                        VStack(spacing: 8) {
-                            HStack(spacing: 8) {
+                        VStack(spacing: 6) {
+                            HStack(spacing: 6) {
                                 freqMenu("模块 1", $m1)
                                 freqMenu("模块 2", $m2)
                             }
-                            HStack(spacing: 8) {
+                            HStack(spacing: 6) {
                                 freqMenu("模块 3", $m3)
                                 freqMenu("模块 4", $m4)
                             }
-                            HStack(spacing: 8) {
-                                Button("全部 433M") { m1 = 6; m2 = 6; m3 = 6; m4 = 6 }
-                                    .font(.caption)
-                                    .buttonStyle(.bordered)
-                                Text("四路可分别设频率，各自独立生效")
-                                    .font(.caption2).foregroundColor(.secondary)
-                            }
+                            Text("每路可单独设频率，「关闭」即该路不接收")
+                                .font(.caption2).foregroundColor(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
 
@@ -87,6 +84,9 @@ struct SniffView: View {
                                 receiving = false
                             }
                         }
+                        Text("下发帧：\(startFrame)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.secondary)
                     }
 
                     Card(title: "接收结果") {
@@ -97,9 +97,11 @@ struct SniffView: View {
                                 .font(.system(size: 13, design: .monospaced))
                                 .foregroundColor(.green)
                         }
-                        Text("下发帧：\(startFrame)")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(.secondary)
+                        if !ble.lastRecord.isEmpty {
+                            Text("记录：\(ble.lastRecord)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
                     }
 
                     Card {
