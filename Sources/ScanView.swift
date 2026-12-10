@@ -63,6 +63,17 @@ struct ScanView: View {
         count = min(d.maxCount, max(1, count))
     }
 
+    /// 发码前把设备从「接收 / 上次扫描」状态复位，避免还停在接收态导致串码
+    private func prepareDevice(_ then: @escaping () -> Void) {
+        ble.sendHex("DD0102")                                   // 停止接收
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { ble.sendHex("DD0105") }   // 停止扫描
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) {
+            ble.armStateRead()
+            ble.sendHex("DD0107")                               // 重新进扫描态
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62) { then() }
+    }
+
     private func moduleBox(_ title: String, _ value: Binding<Int>, index: Int) -> some View {
         let list = CmdTable.moduleFreqs[index]
         let label = list.first { $0.code == value.wrappedValue }?.label ?? "无"
@@ -261,9 +272,11 @@ struct ScanView: View {
                     MPCard {
                         HStack(spacing: 8) {
                             MPButton(title: "开始扫描（\(forward ? "正扫" : "反扫")）", style: .primary) {
-                                ble.sendHex(frame("A3"))
-                                ble.armStateRead()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ble.sendHex("DD0107") }
+                                let fA3 = frame("A3")
+                                prepareDevice {
+                                    ble.sendHex(fA3)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ble.sendHex("DD0107") }
+                                }
                                 following = true
                                 ble.append(.sys, "开始扫描 计数 \(count) → \(liveAddr)")
                             }
@@ -280,12 +293,13 @@ struct ScanView: View {
                                 ble.append(.sys, "发射 \(chipDef.label)（芯片字节 \(String(format: "%02X", CmdTable.chipByte(chip)))）计数 \(count) → \(liveAddr)")
                                 ble.append(.sys, "先存位置 \(f8)")
                                 ble.append(.sys, "再发射 \(f)，连发 3 次")
-                                ble.sendHex(f8)
-                                ble.armStateRead()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { ble.sendHex("DD0107") }
-                                for i in 0..<3 {
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25 + Double(i) * 0.35) {
-                                        ble.sendHex(f)
+                                prepareDevice {
+                                    ble.sendHex(f8)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ble.armStateRead(); ble.sendHex("DD0107") }
+                                    for i in 0..<3 {
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + Double(i) * 0.35) {
+                                            ble.sendHex(f)
+                                        }
                                     }
                                 }
                             }
