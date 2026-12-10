@@ -55,6 +55,7 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var scanCounter: Int = -1
     @Published var scanAddr: String = ""
     @Published var lastRecord: String = ""
+    @Published var lastCodeAddr: String = ""
 
     /// 计数 → 8 位三态地址码（0/1/F），6561 = 3^8
     static func tritString(_ n: Int) -> String {
@@ -236,12 +237,18 @@ final class BLEManager: NSObject, ObservableObject {
             let code = data.subdata(in: 5..<8).hexString.replacingOccurrences(of: " ", with: "")
             let f = freq < BLEManager.freqNames.count ? BLEManager.freqNames[freq] : "?\(freq)"
             let pr = proto < BLEManager.protoNames.count ? BLEManager.protoNames[proto] : "?\(proto)"
+            let value = (Int(data[5]) << 16) | (Int(data[6]) << 8) | Int(data[7])
+            // 用「实时地址码」的写法表示收到的码：2262 是 0/F/1 三态 8 位，1527 是 10 位十进制
+            let chipIdx = proto <= 5 ? proto : 0
+            let addr = CmdTable.addressCode(chip: chipIdx, count: value + 1)
             DispatchQueue.main.async {
-                self.lastCode = "第 \(idx) 组 · \(f)M · \(pr) · \(width)us · \(code)"
+                self.lastCodeAddr = addr
+                self.lastCode = "\(f)M · \(pr) · \(width)us · 第 \(idx) 组"
                 self.deviceState = "收到第 \(idx) 组码"
             }
-            CodeStore.shared.add(SavedCode(group: idx, freq: f, proto: pr, width: width, code: code))
-            append(.sys, "学习到码：\(f)M / \(pr) / \(width)us / \(code)")
+            CodeStore.shared.add(SavedCode(group: idx, freq: f, proto: pr, width: width,
+                                           code: code, recordHex: nil, keys: nil, addr: addr))
+            append(.sys, "学习到码：\(f)M / \(pr) / \(width)us / 地址码 \(addr) / 原始 \(code)")
         }
     }
 
