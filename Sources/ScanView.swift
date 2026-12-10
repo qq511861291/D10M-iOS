@@ -4,10 +4,10 @@ struct ScanView: View {
     @ObservedObject private var ble = BLEManager.shared
 
     @AppStorage("scanChip") private var chip = 1
-    @AppStorage("fm1") private var m1 = 3
-    @AppStorage("fm2") private var m2 = 1
-    @AppStorage("fm3") private var m3 = 3
-    @AppStorage("fm4") private var m4 = 1
+    @AppStorage("fm1") private var m1 = 2
+    @AppStorage("fm2") private var m2 = 0
+    @AppStorage("fm3") private var m3 = 2
+    @AppStorage("fm4") private var m4 = 0
     @AppStorage("scanPeriod") private var period = 90
     @AppStorage("scanCount") private var count = 89
     @AppStorage("scanForward") private var forward = true
