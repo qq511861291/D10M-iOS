@@ -52,6 +52,27 @@ final class CodeStore: ObservableObject {
     }
 
 
+    /// 存一条：已存在同名码则更新时间并顶到最前，返回 true=新增 false=更新
+    @discardableResult
+    func upsert(_ c: SavedCode) -> Bool {
+        if let i = items.firstIndex(where: { $0.code == c.code && $0.freq == c.freq && $0.proto == c.proto }) {
+            var u = items[i]
+            u.date = Date()
+            u.keys = c.keys ?? u.keys
+            u.addr = c.addr ?? u.addr
+            u.recordHex = c.recordHex ?? u.recordHex
+            u.width = c.width
+            items.remove(at: i)
+            items.insert(u, at: 0)
+            save()
+            return false
+        }
+        items.insert(c, at: 0)
+        if items.count > 500 { items.removeLast(items.count - 500) }
+        save()
+        return true
+    }
+
     /// 去重：同 频率+芯片+码值+键值 只留最新一条
     func dedupe() {
         var seen = Set<String>()
