@@ -250,6 +250,13 @@ struct ScanView: View {
             .background(MP.bg)
             .navigationTitle("扫描与发射")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                // 与参考版一致：进扫描页先发 0107 读设备参数，再让设备进扫描态
+                if ble.isConnected {
+                    ble.sendHex("DD0107")
+                    ble.append(.sys, "进入扫描模式 DD0107（读参）")
+                }
+            }
             .onChange(of: ble.scanCounter) { v in
                 if following && v >= 0 { count = min(chipDef.maxCount, max(0, v)) }
             }
