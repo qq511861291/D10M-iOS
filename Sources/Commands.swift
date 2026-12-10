@@ -34,23 +34,23 @@ enum CmdTable {
         Cmd(title: "版本", hex: "DD020B"),
         Cmd(title: "测试 C3", hex: "C3")
     ]
-    /// 官方 APK 的四路模块各有独立下拉表，「无」= 0（ReceiveActivity.onCreate 的四个数组）
+    /// 官方 APK：模块字节 = 下拉序号 - 1；「无」= 每路自己的关闭码（不是 0）
     static let moduleFreqs: [[FreqItem]] = [
-        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "303M"), FreqItem(code: 2, label: "310M"),
-         FreqItem(code: 3, label: "315M"), FreqItem(code: 4, label: "330M"), FreqItem(code: 5, label: "350M")],
-        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "433M")],
-        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "370M"), FreqItem(code: 2, label: "390M"),
-         FreqItem(code: 3, label: "430M"), FreqItem(code: 4, label: "432M")],
-        [FreqItem(code: 0, label: "无"), FreqItem(code: 1, label: "418M"), FreqItem(code: 2, label: "431M"),
-         FreqItem(code: 3, label: "434M")]
+        [FreqItem(code: 5, label: "无"), FreqItem(code: 0, label: "303M"), FreqItem(code: 1, label: "310M"),
+         FreqItem(code: 2, label: "315M"), FreqItem(code: 3, label: "330M"), FreqItem(code: 4, label: "350M")],
+        [FreqItem(code: 1, label: "无"), FreqItem(code: 0, label: "433M")],
+        [FreqItem(code: 3, label: "无"), FreqItem(code: 0, label: "370M"), FreqItem(code: 1, label: "390M"),
+         FreqItem(code: 2, label: "430M"), FreqItem(code: 4, label: "432M")],
+        [FreqItem(code: 3, label: "无"), FreqItem(code: 0, label: "418M"), FreqItem(code: 1, label: "434M"),
+         FreqItem(code: 2, label: "431M")]
     ]
 
     static let chips: [ChipDef] = [
         ChipDef(code: 0, label: "2262", period: 90, keyByte: 0xC0, maxCount: 6561, forceModules: nil),
         ChipDef(code: 1, label: "1527", period: 90, keyByte: 0x08, maxCount: 1048576, forceModules: nil),
-        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [0, 1, 0, 0]),
-        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [0, 1, 0, 0]),
-        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [0, 1, 0, 0]),
+        ChipDef(code: 2, label: "23Bit早期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 3]),
+        ChipDef(code: 3, label: "23Bit后期", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 3]),
+        ChipDef(code: 4, label: "23Bit全部", period: 62, keyByte: 0x10, maxCount: 8388608, forceModules: [5, 0, 3, 3]),
         ChipDef(code: 5, label: "61Bit", period: 75, keyByte: 0x0C, maxCount: 16777215, forceModules: nil)
     ]
 
