@@ -126,6 +126,7 @@ struct SniffView: View {
                             }
                             Button {
                                 ble.sendHex("DD0102")
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ble.resetStream() }
                                 receiving = false
                             } label: {
                                 Text("停止接收")
@@ -233,6 +234,12 @@ struct SniffView: View {
             }
             .navigationTitle("嗅探信号")
             .navigationBarTitleDisplayMode(.inline)
+            .onDisappear {
+                // 离页必停接收并清流：否则设备还停在接收态，回扫描页发码会串
+                ble.sendHex("DD0102")
+                receiving = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ble.resetStream() }
+            }
         }
         .navigationViewStyle(.stack)
     }
