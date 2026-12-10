@@ -2,9 +2,30 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
-    @StateObject private var ble = BLEManager()
+    @ObservedObject private var ble = BLEManager.shared
+
+    var body: some View {
+        TabView {
+            DeviceHomeView()
+                .tabItem { Label("设备主页", systemImage: "house") }
+            ScanView()
+                .tabItem { Label("扫描发射", systemImage: "dot.radiowaves.left.and.right") }
+            SniffView()
+                .tabItem { Label("嗅探信号", systemImage: "antenna.radiowaves.left.and.right") }
+            BrowseView()
+                .tabItem { Label("浏览数据", systemImage: "list.bullet.rectangle") }
+            SettingsView()
+                .tabItem { Label("设置", systemImage: "gearshape") }
+        }
+        .accentColor(.blue)
+    }
+}
+
+struct DeviceHomeView: View {
+    @ObservedObject private var ble = BLEManager.shared
     @State private var manualHex = ""
     @State private var modules = UserDefaults.standard.array(forKey: "recvModules") as? [Int] ?? [1, 1, 1, 1]
+    @State private var showLibrary = false
 
     var body: some View {
         NavigationView {
@@ -15,15 +36,19 @@ struct ContentView: View {
                     devicePanel
                 }
             }
-            .navigationTitle(ble.isConnected ? ble.connectedName : "D10M 工具")
+            .navigationTitle(ble.isConnected ? ble.connectedName : "D10MPro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("码库") { showLibrary = true }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(ble.isConnected ? "断开" : "扫描") {
                         if ble.isConnected { ble.disconnect() } else { ble.startScan() }
                     }
                 }
             }
+            .sheet(isPresented: $showLibrary) { LibraryView() }
         }
         .navigationViewStyle(.stack)
     }
@@ -70,15 +95,14 @@ struct ContentView: View {
                     .font(.caption)
                 Spacer()
                 Toggle("握手", isOn: $ble.autoHandshake).labelsHidden()
-                Text("自动握手").font(.caption2).foregroundColor(.secondary)
             }
             .padding(.horizontal)
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
 
             if !ble.deviceState.isEmpty || !ble.lastCode.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     if !ble.deviceState.isEmpty {
-                        Text(ble.deviceState).font(.caption).foregroundColor(.secondary)
+                        Text(ble.deviceState).font(.caption2).foregroundColor(.secondary)
                     }
                     if !ble.lastCode.isEmpty {
                         Text(ble.lastCode)
@@ -88,13 +112,13 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
             }
 
             Divider()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         Text("接收模块").font(.caption).foregroundColor(.secondary)
                         ForEach(0..<4, id: \.self) { i in
@@ -118,6 +142,7 @@ struct ContentView: View {
                         .font(.caption)
                         .buttonStyle(.borderedProminent)
                     }
+
                     Text(CmdTable.startReceive(m1: modules[0], m2: modules[1],
                                                m3: modules[2], m4: modules[3]))
                         .font(.system(size: 10, design: .monospaced))
@@ -152,43 +177,49 @@ struct ContentView: View {
                         .font(.system(size: 13, design: .monospaced))
                         .autocapitalization(.allCharacters)
                         .disableAutocorrection(true)
-                    Button("发送") {
-                        ble.sendHex(manualHex)
-                    }
-                    .buttonStyle(.borderedProminent)
+                    Button("发送") { ble.sendHex(manualHex) }
+                        .buttonStyle(.borderedProminent)
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
 
-                HStack {
-                    Text("通信日志 \(ble.logs.count) 条（最新在上）").font(.caption).foregroundColor(.secondary)
-                    Spacer()
-                    Button("清空") { ble.clearLogs() }.font(.caption)
-                    Button("复制") {
-                        UIPasteboard.general.string = ble.logText
-                    }.font(.caption)
-                }
-                .padding(.horizontal)
+                LogListView()
+            }
+        }
+    }
+}
 
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(ble.logs.reversed())) { e in
-                        HStack(alignment: .top, spacing: 6) {
-                            Text(e.timeText)
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundColor(.secondary)
-                            Text(e.dir.rawValue)
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundColor(e.dir == .tx ? .blue : (e.dir == .rx ? .green : .gray))
-                                .frame(width: 20, alignment: .leading)
-                            Text(e.text)
-                                .font(.system(size: 11, design: .monospaced))
-                            Spacer(minLength: 0)
-                        }
+struct LogListView: View {
+    @ObservedObject private var ble = BLEManager.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("通信日志 \(ble.logs.count) 条").font(.caption).foregroundColor(.secondary)
+                Spacer()
+                Button("清空") { ble.clearLogs() }.font(.caption)
+                Button("复制") { UIPasteboard.general.string = ble.logText }.font(.caption)
+            }
+            .padding(.horizontal)
+
+            LazyVStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(ble.logs.reversed())) { e in
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(e.timeText)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.secondary)
+                        Text(e.dir.rawValue)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundColor(e.dir == .tx ? .blue : (e.dir == .rx ? .green : .gray))
+                            .frame(width: 20, alignment: .leading)
+                        Text(e.text)
+                            .font(.system(size: 11, design: .monospaced))
+                        Spacer(minLength: 0)
                     }
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 20)
             }
+            .padding(.horizontal)
+            .padding(.bottom, 20)
         }
     }
 }
