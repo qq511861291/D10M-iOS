@@ -53,6 +53,15 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var lastCode = ""
     @Published var deviceState = ""
     @Published var scanCounter: Int = -1
+    /// 设备回读的扫描参数（DD0107 回 12 字节：DD|芯片|周期|m1 m2 m3 m4|方向|键值|count3）
+    @Published var devChip: Int = -1
+    @Published var devPeriod: Int = -1
+    @Published var devModules: [Int] = []
+    @Published var devDir: Int = -1
+    @Published var devKey: Int = -1
+    @Published var devCount: Int = -1
+    private var stateWindow: Date = .distantPast
+    func armStateRead() { stateWindow = Date().addingTimeInterval(3) }
     @Published var scanAddr: String = ""
     @Published var lastRecord: String = ""
     @Published var lastCodeAddr: String = ""
@@ -182,6 +191,9 @@ final class BLEManager: NSObject, ObservableObject {
     private var ackSem: DispatchSemaphore?
 
     func sendData(_ data: Data) {
+        if data.count >= 3 && data[0] == 0xDD && data[1] == 0x01 && (data[2] == 0x07 || data[2] == 0x0D) {
+            armStateRead()
+        }
         guard let p = peripheral, let ch = writeChar else {
             append(.sys, "未连接或未找到 FFE1 特征")
             return
@@ -385,6 +397,23 @@ final class BLEManager: NSObject, ObservableObject {
                 append(.sys, "扫描计数 \(n)")
                 return
             }
+        }
+
+        // 设备回读的扫描参数：DD|芯片|周期|m1 m2 m3 m4|方向|键值|count3（12 字节）
+        // 必须优先判定，否则会被下面 11 字节记录分支误当成一条码值
+        if b0 == 0xDD && data.count == 12, Date() < stateWindow, data[1] <= 9, data[7] <= 1 {
+            stateWindow = .distantPast
+            let chip = Int(data[1]), period = Int(data[2])
+            let mods = [Int(data[3]), Int(data[4]), Int(data[5]), Int(data[6])]
+            let dir = Int(data[7]), key = Int(data[8])
+            let cnt = (Int(data[9]) << 16) | (Int(data[10]) << 8) | Int(data[11])
+            DispatchQueue.main.async {
+                self.devChip = chip; self.devPeriod = period
+                self.devModules = mods; self.devDir = dir; self.devKey = key; self.devCount = cnt
+                self.scanCounter = cnt
+            }
+            append(.sys, "设备参数回读：芯片 \(CmdTable.chip(chip).label) · 周期 \(period) · 模块 \(mods.map { String(format: "%02X", $0) }.joined(separator: " ")) · \(dir == 1 ? "倒扫" : "正扫") · 键值 \(String(format: "%02X", key)) · 计数 \(cnt)")
+            return
         }
 
         // 设备记录帧：DD + 11 字节（频率码|周期|芯片|码4字节|键值...）
