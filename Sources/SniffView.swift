@@ -92,9 +92,17 @@ struct SniffView: View {
                         if ble.lastCode.isEmpty {
                             Text("暂无接收结果").foregroundColor(.secondary).font(.subheadline)
                         } else {
-                            Text(ble.lastCode)
-                                .font(.system(size: 13, design: .monospaced))
+                            Text(ble.lastCodeAddr)
+                                .font(.system(size: 20, weight: .semibold, design: .monospaced))
                                 .foregroundColor(.green)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                                .padding(.horizontal, 10)
+                                .background(Color(.tertiarySystemGroupedBackground))
+                                .cornerRadius(9)
+                            Text(ble.lastCode)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundColor(.secondary)
                         }
                         if !ble.lastRecord.isEmpty {
                             Text("记录：\(ble.lastRecord)")
