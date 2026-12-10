@@ -1,17 +1,32 @@
 import SwiftUI
+import UIKit
 
 enum MP {
-    static let bg = Color(red: 0.957, green: 0.965, blue: 0.980)
-    static let card = Color.white
-    static let fieldBg = Color(red: 0.922, green: 0.945, blue: 0.984)
-    static let fieldBorder = Color(red: 0.847, green: 0.890, blue: 0.961)
-    static let navy = Color(red: 0.106, green: 0.243, blue: 0.435)
-    static let blue = Color(red: 0.118, green: 0.325, blue: 0.639)
-    static let green = Color(red: 0.16, green: 0.60, blue: 0.33)
-    static let red = Color(red: 0.85, green: 0.25, blue: 0.28)
-    static let gray = Color(red: 0.53, green: 0.57, blue: 0.62)
-    static let line = Color(red: 0.902, green: 0.914, blue: 0.937)
-    static let title = Color(red: 0.10, green: 0.11, blue: 0.13)
+    static func dyn(_ light: UIColor, _ dark: UIColor) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+
+    static let bg = dyn(UIColor(red: 0.957, green: 0.965, blue: 0.980, alpha: 1),
+                        UIColor(red: 0.070, green: 0.086, blue: 0.110, alpha: 1))
+    static let card = dyn(.white, UIColor(red: 0.110, green: 0.133, blue: 0.169, alpha: 1))
+    static let fieldBg = dyn(UIColor(red: 0.922, green: 0.945, blue: 0.984, alpha: 1),
+                             UIColor(red: 0.137, green: 0.169, blue: 0.212, alpha: 1))
+    static let fieldBorder = dyn(UIColor(red: 0.847, green: 0.890, blue: 0.961, alpha: 1),
+                                 UIColor(red: 0.180, green: 0.220, blue: 0.278, alpha: 1))
+    static let navy = dyn(UIColor(red: 0.106, green: 0.243, blue: 0.435, alpha: 1),
+                          UIColor(red: 0.549, green: 0.702, blue: 0.898, alpha: 1))
+    static let blue = dyn(UIColor(red: 0.118, green: 0.325, blue: 0.639, alpha: 1),
+                          UIColor(red: 0.290, green: 0.525, blue: 0.847, alpha: 1))
+    static let green = dyn(UIColor(red: 0.16, green: 0.60, blue: 0.33, alpha: 1),
+                           UIColor(red: 0.290, green: 0.760, blue: 0.447, alpha: 1))
+    static let red = dyn(UIColor(red: 0.85, green: 0.25, blue: 0.28, alpha: 1),
+                         UIColor(red: 0.949, green: 0.400, blue: 0.400, alpha: 1))
+    static let gray = dyn(UIColor(red: 0.53, green: 0.57, blue: 0.62, alpha: 1),
+                          UIColor(red: 0.560, green: 0.615, blue: 0.678, alpha: 1))
+    static let line = dyn(UIColor(red: 0.902, green: 0.914, blue: 0.937, alpha: 1),
+                          UIColor(red: 0.180, green: 0.212, blue: 0.263, alpha: 1))
+    static let title = dyn(UIColor(red: 0.10, green: 0.11, blue: 0.13, alpha: 1),
+                           UIColor(red: 0.910, green: 0.933, blue: 0.957, alpha: 1))
 }
 
 struct MPCard<Content: View>: View {
