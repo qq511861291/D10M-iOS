@@ -59,7 +59,12 @@ struct SettingsView: View {
                         Text(ble.mac.isEmpty ? "设备号 --" : "设备号 \(ble.mac)")
                             .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
                             .padding(.vertical, 8)
+                        Text("写入方式 \(ble.writeModeText)")
+                            .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
                         HStack(spacing: 8) {
+                            MPButton(title: "发测试帧", style: .soft) {
+                                ble.sendHex("DD0CA3000002005A010008000001")
+                            }
                             MPButton(title: "打开协议配置", style: .primary) { showProtocol = true }
                             MPButton(title: "恢复默认协议", style: .danger) {
                                 autoHandshake = true
