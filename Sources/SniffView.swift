@@ -17,6 +17,7 @@ struct SniffView: View {
             Text(title).font(.subheadline).foregroundColor(.secondary)
             Spacer()
             Picker("", selection: value) {
+                Text("关闭").tag(0)
                 ForEach(1...CmdTable.moduleFreqs.count, id: \.self) { i in
                     Text("\(CmdTable.moduleFreqs[i - 1])M").tag(i)
                 }
