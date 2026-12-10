@@ -61,6 +61,9 @@ final class BLEManager: NSObject, ObservableObject {
     @Published var devKey: Int = -1
     @Published var devCount: Int = -1
     private var stateWindow: Date = .distantPast
+    /// 最近一次发 A2/A3 的时间，用于区分「本次发射的回读」和「环境里收到的其他信号」
+    private var txAt: Date = .distantPast
+    @Published var lastSignalIsMine = false
     func armStateRead() { stateWindow = Date().addingTimeInterval(3) }
     @Published var scanAddr: String = ""
     @Published var lastRecord: String = ""
@@ -193,6 +196,9 @@ final class BLEManager: NSObject, ObservableObject {
     func sendData(_ data: Data) {
         if data.count >= 3 && data[0] == 0xDD && data[1] == 0x01 && (data[2] == 0x07 || data[2] == 0x0D) {
             armStateRead()
+        }
+        if data.count >= 3 && data[0] == 0xDD && data[1] == 0x0C && (data[2] == 0xA2 || data[2] == 0xA3) {
+            txAt = Date()
         }
         guard let p = peripheral, let ch = writeChar else {
             append(.sys, "未连接或未找到 FFE1 特征")
@@ -453,9 +459,11 @@ final class BLEManager: NSObject, ObservableObject {
                 sig.keyStr = rec.keys.map { "\($0)" }.joined()
                 sig.count = raw.count > 4 ? CmdTable.recvCount(chip: rec.chipCode, Int(raw[3]), Int(raw[4]), Int(raw[5])) : 0
                 sig.rawHex = data.hexString.replacingOccurrences(of: " ", with: "")
+                let mine = Date().timeIntervalSince(txAt) < 6
                 DispatchQueue.main.async {
                     self.lastRecord = "\(rec.freq)M · \(rec.chipLabel) · \(rec.period)us · \(rec.code) · K\(rec.keyText)"
                     self.lastSignal = sig
+                    self.lastSignalIsMine = mine
                     self.rxFrameCount += 1
                 }
                 if CodeStore.shared.add(SavedCode(group: 0, freq: rec.freq, proto: rec.chipLabel,
