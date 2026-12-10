@@ -319,7 +319,13 @@ struct DetailSheet: View {
                             }
                         }
                         MPButton(title: "发射该码", style: .primary, small: true) {
-                            ble.transmit(recordHex: pendingHex.isEmpty ? (item.recordHex ?? "") : pendingHex)
+                            let hex = pendingHex.isEmpty ? (item.recordHex ?? "") : pendingHex
+                            ble.transmit(recordHex: hex)
+                            for i in 1..<3 {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.4) {
+                                    ble.transmit(recordHex: hex)
+                                }
+                            }
                         }
                     }
 
