@@ -65,7 +65,7 @@ struct ScanView: View {
         for v in [10000, 100000, 500000, 1000000] where v < maxV {
             out.append(JumpPoint(value: v, title: v >= 10000 ? "\(v / 10000)万" : "\(v)"))
         }
-        out.append(JumpPoint(value: maxV, title: maxV >= 10000 ? "\(maxV / 10000)万" : "\(maxV)"))
+        out.append(JumpPoint(value: maxV, title: "上限"))
         return out
     }
 
@@ -169,8 +169,6 @@ struct ScanView: View {
                             MPSelectBox(label: "芯片", value: chipDef.label,
                                         options: CmdTable.chips.map { c in (c.label, { pickChip(c) }) })
                                 .frame(width: 150)
-                            Text("\(chipDef.period)μs · 键值 \(String(format: "%02X", chipDef.keyByte))")
-                                .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text(forward ? "正扫" : "反扫")
@@ -183,6 +181,9 @@ struct ScanView: View {
                                 .labelsHidden()
                                 .toggleStyle(SwitchToggleStyle(tint: MP.blue))
                         }
+                        Text("\(chipDef.period)μs · 默认键值 \(String(format: "%02X", chipDef.keyByte))")
+                            .font(.system(size: 12, design: .monospaced)).foregroundColor(MP.gray)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text(forward
                              ? "正扫：计数从 1 → \(chipDef.maxCount) 递增，地址码从全 0 开始"
                              : "反扫：从最后一位 \(chipDef.maxCount) 往前倒着走，地址码从末尾开始")
@@ -268,9 +269,8 @@ struct ScanView: View {
 
                         // 全量程滑杆：1 … 上限，步长按量程自适应（1527 上限 1048576）
                         Slider(value: Binding(get: { Double(min(count, chipDef.maxCount)) },
-                                              set: { count = max(1, Int($0.rounded())) }),
-                               in: 1...Double(chipDef.maxCount),
-                               step: Double(max(1, chipDef.maxCount / 1000)))
+                                              set: { count = min(chipDef.maxCount, max(1, Int($0.rounded()))) }),
+                               in: 1...Double(chipDef.maxCount))
                             .accentColor(MP.blue)
                         Text("拖到最右就是上限 \(chipDef.maxCount)")
                             .font(.system(size: 11)).foregroundColor(MP.gray)
