@@ -4,9 +4,21 @@ import UIKit
 struct ContentView: View {
     @AppStorage("pref.darkMode") private var darkMode = false
     @State private var tab = 0
+    @State private var activated = Activation.isActivated()
     private let titles = ["设备主页", "扫描发射", "嗅探信号", "浏览数据", "设置"]
 
     var body: some View {
+        Group {
+            if activated {
+                mainUI
+            } else {
+                ActivationView { activated = true }
+            }
+        }
+        .preferredColorScheme(darkMode ? .dark : .light)
+    }
+
+    private var mainUI: some View {
         VStack(spacing: 0) {
             ZStack {
                 switch tab {
@@ -36,7 +48,6 @@ struct ContentView: View {
             .background(MP.card)
         }
         .background(MP.card.ignoresSafeArea(edges: .bottom))
-        .preferredColorScheme(darkMode ? .dark : .light)
     }
 }
 
