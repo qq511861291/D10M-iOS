@@ -94,6 +94,41 @@ struct SettingsView: View {
                         }
                     }
 
+                    MPSectionLabel(text: "授权")
+                    MPCard {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("本机机器码")
+                                    .font(.system(size: 12)).foregroundColor(MP.gray)
+                                Text(Activation.machineCode())
+                                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(MP.navy)
+                            }
+                            Spacer()
+                            Button {
+                                UIPasteboard.general.string = Activation.machineCode()
+                                showToast("机器码已复制")
+                            } label: {
+                                Text("复制")
+                                    .font(.system(size: 13, weight: .medium)).foregroundColor(MP.blue)
+                                    .padding(.horizontal, 11).padding(.vertical, 6)
+                                    .background(MP.fieldBg).cornerRadius(7)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Divider().background(MP.line)
+                        MPRow(label: "激活状态",
+                              value: Activation.isActivated() ? "已激活" : "未激活",
+                              valueColor: Activation.isActivated() ? MP.green : MP.red)
+                        Text("一机一码，换手机或抹机后机器码会变，需要重新取码。")
+                            .font(.system(size: 12)).foregroundColor(MP.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                        MPButton(title: "重置激活", style: .danger, small: true) {
+                            Activation.deactivate()
+                            showToast("已重置，下次启动会重新要激活码")
+                        }
+                    }
+
                     MPSectionLabel(text: "原始指令")
                     MPCard {
                         Text("把小程序「待发帧」里的整串 HEX 粘进来直接发，用来对照到底差在哪一位")
